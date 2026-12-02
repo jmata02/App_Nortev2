@@ -1,0 +1,65 @@
+/* Presupuestos (Mauricio). Solo variables de tokens.css. */
+
+/* Línea discreta que muestra que el flujo reactivo está entregando cambios. */
+.presupuestos__historial {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espacio-2);
+  margin-bottom: var(--espacio-4);
+  padding: 0.35rem 0.8rem;
+  border-radius: 99px;
+  border: 1px solid color-mix(in srgb, var(--color-violeta) 22%, transparent);
+  background: color-mix(in srgb, var(--color-violeta) 6%, transparent);
+  color: var(--color-texto-suave);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.presupuestos__historial::before {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--color-turquesa);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--color-turquesa) 60%, transparent);
+}
+
+.presupuestos__panel-formulario {
+  margin-bottom: var(--espacio-4);
+}
+
+/* Celular: una columna. Pantallas anchas: categoría, límite y botón en una fila. */
+.presupuestos__formulario {
+  display: grid;
+  gap: 0 var(--espacio-3);
+}
+
+.presupuestos__formulario .campo select[aria-invalid='true'] {
+  border-color: var(--color-alerta);
+}
+
+.presupuestos__guardar {
+  margin-bottom: var(--espacio-3);
+}
+
+.presupuestos__aviso {
+  margin-bottom: var(--espacio-3);
+  color: var(--color-texto-suave);
+}
+
+@media (min-width: 821px) {
+  .presupuestos__formulario {
+    grid-template-columns: 1fr 1fr auto;
+    align-items: end;
+  }
+
+  .presupuestos__guardar {
+    width: auto;
+    padding-inline: var(--espacio-5);
+  }
+
+  .presupuestos__mensaje {
+    grid-column: 1 / -1;
+  }
+}

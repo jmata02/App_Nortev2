@@ -1,7 +1,6 @@
 // DATOS DE EJEMPLO que quedan en el Dashboard: solo los paneles que dependen de módulos
 // que todavía no tienen API. Cada uno se cambia por su API cuando exista:
 //   metasEjemplo              → metasApi.js (Jessica)
-//   alertaEjemplo             → flujo reactivo de alertas de Presupuestos (Mauricio)
 //   ultimosMovimientosEjemplo → movimientosApi.js (Jessica)
 // El resumen, el gasto por categoría y la tendencia ya vienen de /api/reportes.
 
@@ -10,8 +9,6 @@ export const metasEjemplo = [
   { nombre: 'Fondo de emergencia', ahorrado: 340000, objetivo: 500000, porcentaje: 68 },
   { nombre: 'Laptop nueva', ahorrado: 95000, objetivo: 650000, porcentaje: 15 },
 ]
-
-export const alertaEjemplo = { categoria: 'Entretenimiento', gastado: 33000, limite: 30000 }
 
 export const ultimosMovimientosEjemplo = [
   { id: 1, descripcion: 'Supermercado Automercado', categoria: 'Alimentación', tipo: 'Gasto', monto: 38400, fecha: '25 nov' },

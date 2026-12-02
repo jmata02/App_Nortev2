@@ -9,14 +9,19 @@ import Icono from '../../componentes/Icono.jsx'
 import { BarraProgreso, Chip } from '../../componentes/Indicadores.jsx'
 import MiniGrafica from '../../componentes/MiniGrafica.jsx'
 import Panel from '../../componentes/Panel.jsx'
-import { cambiosFinancieros$ } from '../../reactivo/almacenFinanciero.js'
+import { ESTADOS_PRESUPUESTO, alertasPresupuesto$, cambiosFinancieros$ } from '../../reactivo/almacenFinanciero.js'
+import { useObservable } from '../../reactivo/useObservable.js'
 import { formatearColones, formatearEntero } from '../../utilidades/formato.js'
-import { alertaEjemplo, metasEjemplo, ultimosMovimientosEjemplo } from './datosEjemplo.js'
+import { metasEjemplo, ultimosMovimientosEjemplo } from './datosEjemplo.js'
 import { GraficaCategorias, GraficaTendencia } from './Graficas.jsx'
 import './Dashboard.css'
 
 const MESES_TENDENCIA = 6
 const ESPERA_ANTES_DE_RECARGAR_MS = 300
+// Fuera del componente: el mismo arreglo en cada render (no reinicia useObservable).
+const SIN_ALERTAS = Object.freeze([])
+// Solo da formato al porcentaje que manda el API (85.33 → "85,33"); no calcula nada.
+const formatoPorcentaje = new Intl.NumberFormat('es-CR', { maximumFractionDigits: 2 })
 const formatoMes = new Intl.DateTimeFormat('es-CR', { month: 'long' })
 const formatoMesCorto = new Intl.DateTimeFormat('es-CR', { month: 'short' })
 const nombreMes = (anio, mes, formato = formatoMes) => formato.format(new Date(anio, mes - 1, 1)).replace('.', '')
@@ -75,6 +80,10 @@ export default function DashboardPagina() {
     return () => suscripcion.unsubscribe()
   }, [])
 
+  // Paradigma reactivo (capa de Mauricio): las alertas de presupuesto llegan solas por
+  // alertasPresupuesto$ cada vez que un gasto o un presupuesto cambia en otro módulo.
+  const alertas = useObservable(alertasPresupuesto$, SIN_ALERTAS)
+
   const primerNombre = usuario?.nombre?.split(' ')[0] ?? ''
 
   return (
@@ -109,18 +118,26 @@ export default function DashboardPagina() {
 
       {reportes && <Reportes {...reportes} />}
 
-      <AvisoVistaPrevia texto="Metas, alerta de presupuesto y últimos movimientos: datos de ejemplo hasta que sus módulos tengan API" />
+      {/* Alertas reales: el estado (Excedido o CercaDelLimite) y las cifras vienen del API. */}
+      {alertas.map((alerta, posicion) => {
+        const esExcedido = alerta.estado === ESTADOS_PRESUPUESTO.EXCEDIDO
+        return (
+          <div key={alerta.id} className={esExcedido ? 'alerta entrada' : 'alerta alerta--pendiente entrada'} style={{ '--i': 7 + posicion }} role="status">
+            <span className="alerta__pulso" />
+            <div>
+              <p>
+                <b>
+                  {alerta.categoria} {esExcedido ? 'pasó su límite' : 'está cerca del límite'}:
+                </b>{' '}
+                llevás {formatearColones(alerta.gastado)} de {formatearColones(alerta.montoLimite)} ({formatoPorcentaje.format(alerta.porcentajeUsado)} %).
+              </p>
+              <small>Llegó sola por el flujo reactivo de Presupuestos.</small>
+            </div>
+          </div>
+        )
+      })}
 
-      <div className="alerta entrada" style={{ '--i': 7 }}>
-        <span className="alerta__pulso" />
-        <div>
-          <p>
-            <b>{alertaEjemplo.categoria} pasó su límite:</b> llevás {formatearColones(alertaEjemplo.gastado)} de{' '}
-            {formatearColones(alertaEjemplo.limite)}.
-          </p>
-          <small>Las alertas de presupuesto llegarán por el flujo reactivo de Presupuestos.</small>
-        </div>
-      </div>
+      <AvisoVistaPrevia texto="Metas y últimos movimientos: datos de ejemplo hasta que sus módulos tengan API" />
 
       <div className="rejilla">
         <Panel titulo="Progreso de metas" indice={8}>

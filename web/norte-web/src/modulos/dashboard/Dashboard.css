@@ -231,6 +231,17 @@
   color: var(--color-texto-suave);
 }
 
+/* Presupuesto cerca del límite: ámbar y sin latido (el latido queda para el exceso). */
+.alerta--pendiente {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--color-pendiente) 12%, var(--color-superficie)), var(--color-superficie));
+  border-color: color-mix(in srgb, var(--color-pendiente) 40%, transparent);
+}
+
+.alerta--pendiente .alerta__pulso {
+  background: var(--color-pendiente);
+  animation: none;
+}
+
 @media (max-width: 980px) {
   .heroe,
   .rejilla {
