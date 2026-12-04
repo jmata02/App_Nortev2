@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Norte.Abstracciones.DA;
+using Norte.Abstracciones.Modelo.Comun;
 using Norte.Abstracciones.Modelo.Deudas;
 using Norte.DA.Contexto;
 
@@ -46,10 +47,20 @@ public class DeudaDA : IDeudaDA
         // solo por la lista de pagos, lo tomaría como un pago existente.
         _contexto.PagosDeuda.Add(pago);
 
-        // El UPDATE lleva "WHERE xmin = <versión leída>". Si otra solicitud pagó primero, no
-        // actualiza ninguna fila, EF lanza DbUpdateConcurrencyException, la transacción se
-        // revierte y el filtro del API responde 409 (riesgo 6).
-        await _contexto.SaveChangesAsync();
-        await transaccion.CommitAsync();
+        try
+        {
+            // Concurrencia optimista: el UPDATE lleva "WHERE xmin = <versión leída>". Si otra
+            // solicitud pagó primero, el xmin ya cambió, no se actualiza ninguna fila y EF lanza
+            // DbUpdateConcurrencyException. La transacción se revierte al salir sin Commit.
+            await _contexto.SaveChangesAsync();
+            await transaccion.CommitAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Se traduce a una excepción del dominio: el filtro del API responde 409 (riesgo 6).
+            throw new ConflictoException(
+                "La deuda cambió mientras se registraba el pago (otro pago llegó al mismo tiempo). " +
+                "Recargue e intente de nuevo.");
+        }
     }
 }

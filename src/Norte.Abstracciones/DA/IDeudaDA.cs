@@ -17,7 +17,8 @@ public interface IDeudaDA
 
     /// <summary>
     /// Guarda el pago y el nuevo saldo de su deuda (obtenida con ObtenerParaPagarAsync) en una
-    /// sola transacción. Si otra solicitud cambió la deuda antes, falla por concurrencia (409).
+    /// sola transacción. Si otra solicitud cambió la deuda después de leerla, lanza
+    /// ConflictoException (409) y no guarda nada.
     /// </summary>
     Task GuardarPagoAsync(PagoDeuda pago);
 }

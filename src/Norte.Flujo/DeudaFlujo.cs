@@ -28,10 +28,18 @@ public class DeudaFlujo : IDeudaFlujo
         var montoTotal = solicitud.MontoTotal ?? 0m;
         ValidarMonto(montoTotal, "El monto total");
 
+        // Una recurrente con vencimiento pasado haría que la tarea en segundo plano generara un
+        // pago automático por cada mes atrasado. Vencer hoy sí se permite.
+        var hoy = Hoy();
+        var fechaVencimiento = solicitud.FechaVencimiento ?? default;
+        if (solicitud.EsRecurrente && fechaVencimiento < hoy)
+            throw new ReglaNegocioException(
+                "Una deuda recurrente no puede registrarse ya vencida: indique el próximo vencimiento.");
+
         var deuda = Deuda.Crear(usuarioId, solicitud.Nombre, solicitud.Tipo ?? default,
-            montoTotal, solicitud.FechaVencimiento ?? default, solicitud.EsRecurrente);
+            montoTotal, fechaVencimiento, solicitud.EsRecurrente);
         await _deudaDA.AgregarAsync(deuda);
-        return ADto(deuda, Hoy());
+        return ADto(deuda, hoy);
     }
 
     public async Task<IReadOnlyList<DeudaRespuestaDto>> ListarAsync(Guid usuarioId)

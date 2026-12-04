@@ -135,6 +135,96 @@ public class DeudaPruebas
         Assert.True(pago.EsAutomatico);
     }
 
+    // ---------- RenovarHasta (deudas recurrentes; vencimiento 15/12/2026) ----------
+
+    private static Deuda NuevaRecurrente(decimal montoTotal = 8000m, DateOnly? vence = null) =>
+        Deuda.Crear(UsuarioId, "Streaming", TipoDeuda.Suscripcion, montoTotal, vence ?? Vencimiento, esRecurrente: true);
+
+    [Fact]
+    public void RenovarHasta_NoRecurrente_LanzaReglaNegocio()
+    {
+        Assert.Throws<ReglaNegocioException>(() => NuevaDeuda().RenovarHasta(Vencimiento));
+    }
+
+    [Fact]
+    public void RenovarHasta_AntesDelVencimiento_NoCambiaNada()
+    {
+        var deuda = NuevaRecurrente();
+
+        Assert.Empty(deuda.RenovarHasta(Vencimiento.AddDays(-1)));
+        Assert.Equal(Vencimiento, deuda.FechaVencimiento);
+        Assert.Equal(8000m, deuda.MontoPendiente);
+    }
+
+    [Fact]
+    public void RenovarHasta_ElDiaDelVencimiento_PagaAutomaticoYAbreElMesSiguiente()
+    {
+        var deuda = NuevaRecurrente();
+
+        var pago = Assert.Single(deuda.RenovarHasta(Vencimiento));
+
+        Assert.True(pago.EsAutomatico);
+        Assert.Equal(8000m, pago.Monto);
+        Assert.Equal(Vencimiento, pago.Fecha); // el cargo se registra en su fecha de vencimiento
+        Assert.Equal(new DateOnly(2027, 1, 15), deuda.FechaVencimiento);
+        Assert.Equal(8000m, deuda.MontoPendiente);
+        Assert.Equal(EstadoPago.AlDia, deuda.CalcularEstado(Vencimiento));
+    }
+
+    [Fact]
+    public void RenovarHasta_PagoParcial_SoloCobraElResto()
+    {
+        var deuda = NuevaRecurrente();
+        deuda.RegistrarPago(3000m, Vencimiento.AddDays(-2));
+
+        Assert.Equal(5000m, Assert.Single(deuda.RenovarHasta(Vencimiento)).Monto);
+    }
+
+    [Fact]
+    public void RenovarHasta_YaPagadaAMano_RenuevaSinPagoDoble()
+    {
+        var deuda = NuevaRecurrente();
+        deuda.RegistrarPago(8000m, Vencimiento.AddDays(-2));
+
+        Assert.Empty(deuda.RenovarHasta(Vencimiento));
+        Assert.Equal(new DateOnly(2027, 1, 15), deuda.FechaVencimiento);
+        Assert.Equal(8000m, deuda.MontoPendiente);
+        Assert.Single(deuda.Pagos); // solo el pago manual
+    }
+
+    [Fact]
+    public void RenovarHasta_TresPeriodosAtrasados_GeneraUnPagoPorPeriodo()
+    {
+        var deuda = NuevaRecurrente();
+
+        var pagos = deuda.RenovarHasta(new DateOnly(2027, 2, 20));
+
+        Assert.Equal(
+            new[] { new DateOnly(2026, 12, 15), new DateOnly(2027, 1, 15), new DateOnly(2027, 2, 15) },
+            pagos.Select(p => p.Fecha));
+        Assert.Equal(new DateOnly(2027, 3, 15), deuda.FechaVencimiento);
+    }
+
+    [Fact]
+    public void RenovarHasta_DosVecesElMismoDia_NoDuplica()
+    {
+        var deuda = NuevaRecurrente();
+        deuda.RenovarHasta(Vencimiento);
+
+        Assert.Empty(deuda.RenovarHasta(Vencimiento));
+        Assert.Single(deuda.Pagos);
+    }
+
+    [Fact]
+    public void RenovarHasta_FinDeMes_SeAjustaAlUltimoDiaDelMesSiguiente()
+    {
+        var deuda = NuevaRecurrente(vence: new DateOnly(2027, 1, 31));
+
+        deuda.RenovarHasta(new DateOnly(2027, 1, 31));
+
+        Assert.Equal(new DateOnly(2027, 2, 28), deuda.FechaVencimiento);
+    }
+
     // ---------- PorcentajePagado ----------
 
     [Theory]

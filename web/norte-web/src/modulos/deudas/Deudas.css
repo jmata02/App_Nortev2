@@ -1,0 +1,75 @@
+/* Módulo Deudas. Solo variables de estilos/tokens.css. */
+
+.deudas__nueva {
+  margin-bottom: var(--espacio-4);
+}
+
+/* Formulario de nueva deuda: dos columnas en pantallas anchas, una en celular. */
+.formulario-deuda {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  column-gap: var(--espacio-3);
+}
+
+.formulario-deuda .deudas__casilla,
+.formulario-deuda .mensaje-error,
+.formulario-deuda .deudas__acciones {
+  grid-column: 1 / -1;
+}
+
+.deudas__casilla {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espacio-2);
+  margin-bottom: var(--espacio-3);
+  cursor: pointer;
+}
+
+.deudas__casilla input {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin-top: 0.15rem;
+  accent-color: var(--color-violeta);
+}
+
+.deudas__casilla small {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.78rem;
+  color: var(--color-texto-tenue);
+}
+
+.deudas__acciones {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-2);
+}
+
+.deudas__acciones .boton {
+  flex: 1;
+}
+
+/* Formulario de pago dentro de la tarjeta, separado por una línea. */
+.formulario-pago {
+  padding-top: var(--espacio-3);
+  border-top: 1px solid var(--color-borde);
+}
+
+.deuda__tipo {
+  font-size: 0.8rem;
+  color: var(--color-texto-suave);
+}
+
+.deuda__recurrente {
+  margin-left: 0.35rem;
+  color: var(--color-violeta);
+  font-weight: 600;
+}
+
+.deuda__pagar {
+  justify-self: start;
+}
+
+.deudas__vacio {
+  color: var(--color-texto-suave);
+}

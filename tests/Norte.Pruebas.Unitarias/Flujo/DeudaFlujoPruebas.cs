@@ -60,6 +60,39 @@ public class DeudaFlujoPruebas
             NuevoFlujo(new DeudaDAFake()).CrearAsync(Ana, Solicitud(monto: null)));
     }
 
+    [Fact]
+    public async Task CrearAsync_RecurrenteYaVencida_LanzaReglaNegocioYNoGuarda()
+    {
+        var da = new DeudaDAFake();
+        var solicitud = new DeudaSolicitudDto("Streaming", TipoDeuda.Suscripcion, 8000m, Hoy.AddDays(-1), true);
+
+        await Assert.ThrowsAsync<ReglaNegocioException>(() => NuevoFlujo(da).CrearAsync(Ana, solicitud));
+        Assert.Empty(da.Deudas);
+    }
+
+    [Fact]
+    public async Task CrearAsync_RecurrenteQueVenceHoy_SeGuarda()
+    {
+        var da = new DeudaDAFake();
+        var solicitud = new DeudaSolicitudDto("Streaming", TipoDeuda.Suscripcion, 8000m, Hoy, true);
+
+        var respuesta = await NuevoFlujo(da).CrearAsync(Ana, solicitud);
+
+        Assert.Single(da.Deudas);
+        Assert.Equal(EstadoPago.Pendiente, respuesta.Estado);
+    }
+
+    [Fact]
+    public async Task CrearAsync_NoRecurrenteYaVencida_SeGuardaComoAtrasada()
+    {
+        var da = new DeudaDAFake();
+        var solicitud = new DeudaSolicitudDto("Préstamo", TipoDeuda.Prestamo, 50000m, Hoy.AddDays(-30), false);
+
+        var respuesta = await NuevoFlujo(da).CrearAsync(Ana, solicitud);
+
+        Assert.Equal(EstadoPago.Atrasado, respuesta.Estado);
+    }
+
     // ---------- Listar ----------
 
     [Fact]

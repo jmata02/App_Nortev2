@@ -7,8 +7,8 @@ namespace Norte.Abstracciones.Modelo.Deudas;
 /// Responsable: Carlos.
 ///
 /// Paradigma orientado a objetos: los setters son privados; una deuda solo nace con
-/// <see cref="Crear"/> y su saldo solo cambia con <see cref="RegistrarPago"/>, que protegen
-/// sus reglas (encapsulamiento). Así no puede existir una deuda con saldo negativo ni un pago
+/// <see cref="Crear"/> y su saldo solo cambia con <see cref="RegistrarPago"/> y, en las
+/// recurrentes, con <see cref="RenovarHasta"/>, que protegen sus reglas (encapsulamiento). Así no puede existir una deuda con saldo negativo ni un pago
 /// que no quede en el historial.
 /// </summary>
 public class Deuda
@@ -98,6 +98,31 @@ public class Deuda
 
         var diasParaVencer = FechaVencimiento.DayNumber - hoy.DayNumber;
         return diasParaVencer <= DiasDeAviso ? EstadoPago.Pendiente : EstadoPago.AlDia;
+    }
+
+    /// <summary>
+    /// Para deudas recurrentes (suscripciones, mensualidades): por cada vencimiento que ya llegó
+    /// (incluido hoy), registra un pago automático por el saldo que quede, como un cargo
+    /// domiciliado, y abre el período siguiente: vencimiento un mes después y saldo igual al total.
+    /// Si la tarea estuvo detenida varios meses, genera un pago por cada período atrasado.
+    /// </summary>
+    public IReadOnlyList<PagoDeuda> RenovarHasta(DateOnly hoy)
+    {
+        if (!EsRecurrente)
+            throw new ReglaNegocioException("Solo una deuda recurrente se renueva.");
+
+        var generados = new List<PagoDeuda>();
+        while (FechaVencimiento <= hoy)
+        {
+            // Si el usuario ya pagó el período a mano, no se genera un pago doble.
+            if (MontoPendiente > 0)
+                generados.Add(RegistrarPago(MontoPendiente, FechaVencimiento, esAutomatico: true));
+
+            // AddMonths ajusta al último día del mes: un 31 de enero pasa a 28 de febrero.
+            FechaVencimiento = FechaVencimiento.AddMonths(1);
+            MontoPendiente = MontoTotal;
+        }
+        return generados;
     }
 
     /// <summary>Qué parte del total ya se pagó, de 0 a 100, con dos decimales.</summary>

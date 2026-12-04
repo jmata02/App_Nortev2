@@ -34,11 +34,128 @@ se hizo, quién lo hizo, qué decisiones se tomaron y qué falta. También alime
 
 <!-- ENTRADAS -->
 
+### 2026-12-04 · Carlos (con Claude) · Deudas y pagos recurrentes · `feature/modulo-deudas`
+
+**Pedido:** `GeneradorPagosRecurrentesTarea` (`BackgroundService` + `PeriodicTimer`) y
+`ProcesadorPagosRecurrentes` en `Norte.Servicios`, según su README. Después: prueba con
+`Task.WhenAll` que mande pagos simultáneos y verifique el 409 (idea de
+`AutenticacionConcurrenciaPruebas`). Por último, en la web: página de deudas con datos del API y
+formulario de pago (Carlos aprobó incluir también el formulario de nueva deuda). Al cierre:
+documentar la evidencia del paradigma concurrente.
+
+**Hecho:**
+- `Deuda.RenovarHasta(hoy)`: para deudas recurrentes, por cada vencimiento ya llegado registra un
+  pago automático (`EsAutomatico = true`, fecha = vencimiento) por el saldo restante, mueve el
+  vencimiento un mes y repone el saldo. No genera pago si ya se pagó a mano; repetirlo el mismo día
+  no duplica.
+- `IPagoRecurrenteDA` / `Norte.DA/PagoRecurrenteDA.cs`: `ListarPorRenovarAsync(hoy)` y
+  `RenovarAsync(id, hoy)`, cada uno con su propio contexto de `IDbContextFactory`; guarda pagos y
+  deuda en un solo `SaveChanges` con `xmin`; si el usuario paga en ese instante devuelve 0 y el
+  siguiente ciclo reintenta.
+- `Norte.Servicios/ProcesadorPagosRecurrentes.cs`: renueva las deudas en paralelo con
+  `Task.WhenAll`, con un `SemaphoreSlim` de `MaximoEnParalelo = 8`, y devuelve los pagos generados.
+- `Norte.Servicios/GeneradorPagosRecurrentesTarea.cs`: `BackgroundService` con un ciclo al arrancar
+  y luego `PeriodicTimer` cada hora; cada ciclo crea su scope, toma "hoy" de `TimeProvider` (UTC),
+  registra en el log y atrapa errores para no detener la tarea.
+- Registro en `ModuloDeudas.cs` (`AddHostedService`); las pruebas ahora referencian `Norte.Servicios`.
+- Pruebas de la tarea (14): 8 de `RenovarHasta` (no recurrente, antes del vencimiento, el día
+  del vencimiento, pago parcial, ya pagada, tres períodos atrasados, dos veces el mismo día, fin de
+  mes), 5 del procesador con `PagoRecurrenteDAParaleloFake` (suma, sin deudas, paralelismo real,
+  tope de 8, cancelación) y 1 de la tarea (hoy en UTC con la noche de Costa Rica, un scope por ciclo,
+  un error no la detiene).
+- `DeudaFlujo.CrearAsync`: rechaza (400) una deuda recurrente con vencimiento anterior a hoy, para
+  que la tarea no genere un pago por cada mes atrasado; vencer hoy se permite. 3 pruebas nuevas
+  (recurrente vencida, recurrente que vence hoy, no recurrente vencida se guarda como atrasada);
+  156 en total, en verde.
+- Ajustes de la revisión: `src/Norte.Servicios/README.md` actualizado (ciclo al arrancar y cada
+  hora, procesador en paralelo) y comentario de la clase `Deuda` que ahora menciona `RenovarHasta`.
+- `tests/.../Api/DeudasConcurrenciaPruebas.cs`: los pagos simultáneos llegan al `DeudasController`
+  real (con `DeudaFlujo` y `DeudaDASimultaneoFake`) con `Task.WhenAll`, y cada excepción pasa por
+  `ExcepcionesFiltro`, así que se comprueba el código HTTP: 2 pagos → un 201 y un 409; 5 pagos → un
+  201 y cuatro 409; y `DbUpdateConcurrencyException` sin traducir también da 409. La prueba de
+  `Flujo/DeudaConcurrenciaPruebas` solo llegaba hasta la `ConflictoException`. Nuevo
+  `Fakes/UsuarioActualFake`; el proyecto de pruebas ahora referencia `Norte.Api`. 159 pruebas en
+  total, en verde.
+- Web (`web/norte-web/src`):
+  - `api/deudasApi.js`: `listarDeudas`, `crearDeuda` y `registrarPago`, todo por `clienteHttp.js`.
+  - `modulos/deudas/DeudasPagina.jsx`: se quitaron `DEUDAS_EJEMPLO` y el aviso de vista previa;
+    carga con `useEffect` (con recarga por `version`), estado vacío y mensaje de error. Cada tarjeta
+    muestra estado, tipo, "recurrente", barra de porcentaje pagado, saldo de total y vencimiento.
+    Tras un pago reemplaza la tarjeta con la deuda que devuelve el API (la web no calcula el saldo)
+    y llama a `publicarCambio`; si el pago falla (400 o 409) recarga la lista.
+  - `FormularioPago.jsx` y `FormularioDeuda.jsx`: manejadores `onChange`, `onSubmit` y `onClick`
+    con aviso temprano (monto con hasta dos decimales, fecha del pago no futura, recurrente no
+    vencida); el mensaje final lo da el API.
+  - `fechas.js` (fechas `AAAA-MM-DD` armadas en hora local para que no cambien de día),
+    `tiposDeuda.js` (nombres de `TipoDeuda`) y `Deudas.css` (solo variables de `tokens.css`).
+  - Ajustes de la revisión: `validaciones.js` (`esMontoValido`, antes duplicado); recarga de la lista
+    también tras un pago exitoso, para que una recarga vieja no pise el saldo nuevo; el formulario
+    de pago solo se muestra si la deuda tiene saldo; respaldo para un estado desconocido; texto
+    "Cargando deudas…" con `aria-busy`; `aria-invalid` del monto solo para errores del monto y
+    `aria-describedby` hacia el mensaje en el formulario de nueva deuda; aviso en la web de fecha
+    de pago futura (antes solo el `max` del campo); `aria-invalid` y ayuda enlazada en el campo
+    fecha; clases genéricas renombradas a `deudas__casilla` y `deudas__acciones` para no chocar
+    con otros módulos.
+  - `npm run lint` y `npm run build` sin errores ni advertencias (en Docker).
+  - Prueba en el navegador con un usuario de prueba local: estado vacío; recurrente con
+    vencimiento pasado → aviso; "Streaming" recurrente (Pendiente) y "Prestamo del carro" vencido
+    (Atrasado) creados; pago de 60000 sobre saldo de 50000 → mensaje del API; pago de 20000 →
+    "₡30 000 de ₡50 000" y barra al 40 %; vista móvil (375 px) correcta.
+- `docs/EVIDENCIA_PARADIGMAS.md`: fila y sección "Concurrente (Carlos)" con los cinco puntos del
+  enunciado (módulo, problema, tecnología, archivo y método, por qué), tres fragmentos copiados del
+  código (`GeneradorPagosRecurrentesTarea.ExecuteAsync`, `ProcesadorPagosRecurrentes.
+  GenerarPagosDelDiaAsync` y `DeudaDA.GuardarPagoAsync`; verificados línea por línea contra el
+  código actual), cómo se comprobó, frases para la defensa y una pregunta probable con respuesta.
+- Verificación en Docker (`docker compose restart api`): suscripción vencida desde el 04/10 → 3
+  pagos automáticos (04/10, 04/11, 04/12) y vencimiento 04/01/2027; mensualidad con pago manual de
+  3000 que vence hoy → pago automático de 15500; préstamo no recurrente vencido sin tocar
+  (Atrasado); segundo arranque → 0 pagos (idempotente).
+
+**Paradigma evidenciado:** concurrente: `GeneradorPagosRecurrentesTarea.ExecuteAsync`
+(`BackgroundService` + `PeriodicTimer`), `ProcesadorPagosRecurrentes.GenerarPagosDelDiaAsync`
+(`Task.WhenAll` + `SemaphoreSlim`) y `PagoRecurrenteDA` (`IDbContextFactory`, un contexto por tarea,
+`xmin`). Orientado a objetos: `Deuda.RenovarHasta`. Orientado a eventos (web):
+`FormularioPago.manejarEnvio`/`manejarCambio`, `FormularioDeuda.manejarEnvio`/`manejarCambio` y
+`DeudasPagina.manejarClicPagar`. Reactivo (conexión): `DeudasPagina.manejarPagoRegistrado` publica
+en `cambiosFinancieros$`. Ojo (señalado por el `revisor`): el único suscriptor hoy es el Dashboard,
+que es otra ruta y no está montado a la vez; el `Subject` no guarda el cambio, así que por ahora
+nadie lo recibe mientras se está en Deudas (el Dashboard se actualiza al volver porque recarga al
+montarse). Para que tenga efecto visible hace falta un suscriptor siempre montado; es de la capa
+reactiva (Mauricio) y se debe acordar con él.
+
+**Decisiones:** acordadas con Carlos: al vencer una deuda recurrente se registra un pago automático y
+se abre el período siguiente (como un cargo domiciliado); el temporizador corre cada hora más un
+ciclo al arrancar, porque el ciclo es idempotente y así detecta el cambio de día en menos de una
+hora. "Hoy" es UTC (regla del proyecto): en Costa Rica el cargo aparece desde las 6 p. m. del día
+anterior. `PagoRecurrenteDA` no filtra por usuario porque lo ejecuta el sistema, no una solicitud.
+Un vencimiento a fin de mes se ajusta con `AddMonths` (31/01 → 28/02 y luego 28/03).
+Consecuencia a explicar en la defensa (señalada por el `revisor`): una deuda recurrente nunca llega
+a "Atrasado", porque se paga sola al vencer; los tres estados aplican completos a las no
+recurrentes, y en las recurrentes "Pendiente" avisa del próximo cargo. Una recurrente creada hoy
+con vencimiento de hoy recibe su pago automático en menos de una hora. Carlos decidió rechazar las
+recurrentes que se registran ya vencidas (la validación va en el Flujo porque es quien conoce "hoy").
+
+**Desvíos del documento:** ninguno. El pago automático es solo un registro en Norte, no un pago real
+(la integración con bancos sigue fuera de alcance). El formulario de nueva deuda en la web, que no
+estaba en el pedido, está dentro de la propuesta ("Registrar tarjetas, préstamos…").
+
+**Problemas encontrados:** en el script de verificación, un nombre con tilde enviado por `curl` desde
+Git Bash llegó con otra codificación y el API respondió 400; se repitió sin tilde. No es un problema
+del API.
+
+**Pendiente:** decidir con el grupo qué es "hoy" para el usuario: el API usa la fecha UTC y la web
+la local, así que en Costa Rica después de las 6 p. m. una recurrente que vence "hoy" pasa la
+validación de la web y el API la rechaza, y lo que vence hoy puede verse "Atrasado" unas horas
+antes (señalado por el `revisor`); acordar con Mauricio un suscriptor reactivo siempre montado;
+mostrar en la web qué pagos fueron automáticos (el DTO aún no trae el historial de
+pagos); commit de esta sesión y de la de concurrencia (aún sin commit). No requiere migración.
+
 ### 2026-12-03 · Carlos (con Claude) · Deudas y pagos recurrentes · `feature/modulo-deudas`
 
 **Pedido:** darle comportamiento a `Deuda`: `RegistrarPago(monto)` y `CalcularEstado(hoy)` que
 devuelva `AlDia`, `Pendiente` o `Atrasado`. Después: `IDeudaDA`, `DeudaFlujo` y
-`DeudasController` (crear, listar con estado, registrar pago en una sola transacción).
+`DeudasController` (crear, listar con estado, registrar pago en una sola transacción). Por
+último: concurrencia optimista, que dos pagos simultáneos a la misma deuda den 409.
 
 **Hecho:**
 - `Modelo/Deudas/Deuda.cs`: setters privados, fábrica `Deuda.Crear(...)` (usuario, nombre, tipo
@@ -70,11 +187,26 @@ devuelva `AlDia`, `Pendiente` o `Atrasado`. Después: `IDeudaDA`, `DeudaFlujo` y
   estados, pago parcial y total, fecha pasada, futura y por omisión, deuda de otro usuario o
   inexistente, sobrepago, montos inválidos, "hoy" en UTC con la noche de Costa Rica) y casos de
   `PorcentajePagado`. 136 pruebas en total, en verde.
+- `DeudaDA.GuardarPagoAsync`: captura `DbUpdateConcurrencyException` y lanza `ConflictoException`
+  con un mensaje propio del módulo (patrón análogo al de `UsuarioDA`, que traduce el correo
+  repetido; aquí la excepción es la de concurrencia, no la de clave única).
+- `Fakes/DeudaDASimultaneoFake` y `Flujo/DeudaConcurrenciaPruebas`: los pagos se lanzan juntos con
+  `Task.WhenAll`; el fake entrega una copia por lectura, espera a que todas lean y simula el
+  `WHERE xmin`. Casos: 2 pagos (uno se guarda, el otro 409), 5 pagos (solo uno se guarda) y
+  reintento tras el conflicto (se guarda). 139 pruebas en total, en verde.
+- Verificación manual contra PostgreSQL (Docker, `docker compose restart api`): usuario y deuda de
+  prueba de 1000; 10 pagos simultáneos de 10 con `curl` → 2 respuestas 201 y 8 respuestas 409;
+  en la base quedaron 2 filas en `pagos_deuda` (suma 20) y `MontoPendiente` = 980. Ningún pago se
+  perdió ni se descontó dos veces.
+- Las dos pruebas se complementan: el fake demuestra cómo responde `DeudaFlujo` ante un conflicto
+  (no recorre el `catch` real, porque las pruebas no usan BD); la prueba manual demuestra que el
+  `xmin` de PostgreSQL y el `catch` de `DeudaDA` producen el 409.
 
 **Paradigma evidenciado:** orientado a objetos, en `Deuda.RegistrarPago` y
 `Deuda.CalcularEstado` (encapsulamiento: el saldo solo cambia por un método que protege sus
 reglas). Concurrente en `DeudaDA.GuardarPagoAsync`: E/S async, transacción explícita y
-concurrencia optimista por `xmin` (un segundo pago simultáneo recibe 409).
+concurrencia optimista por `xmin` (un segundo pago simultáneo recibe 409), demostrada con
+`Task.WhenAll` en `DeudaConcurrenciaPruebas` y con la prueba manual contra PostgreSQL.
 
 **Decisiones:** regla del estado acordada con Carlos: sin saldo → al día; con saldo y
 `hoy > vencimiento` → atrasado; vence en 7 días o menos (incluye el día del vencimiento) →
@@ -89,13 +221,14 @@ porque `PagoDeuda` la necesita; aprobado por Carlos. No cambia el alcance.
 **Problemas encontrados:** no se pudo correr `dotnet ef migrations has-pending-model-changes`
 porque falta `ConnectionStrings:Norte` en user-secrets. Los cambios no tocan columnas.
 
-También impidió probar el API contra PostgreSQL: la transacción y el 409 por `xmin` solo están
-cubiertos por compilación y revisión, no ejecutados contra la base.
+El API sí se probó contra PostgreSQL usando el entorno de Docker (`docker-compose.yml`), que
+pasa la cadena de conexión por variables de entorno.
 
-**Pendiente:** probar en Swagger con la base (configurar user-secrets); prueba de solicitudes
-simultáneas con `Task.WhenAll` que verifique el 409; `GeneradorPagosRecurrentesTarea` y
-`ProcesadorPagosRecurrentes`; página web con `deudasApi.js`. No requiere migración (confirmar
-con Jurgen al integrar).
+**Pendiente:** `GeneradorPagosRecurrentesTarea` y
+`ProcesadorPagosRecurrentes`; página web con `deudasApi.js`. No requiere migración (`xmin` ya
+está en la migración `Inicial` y en el snapshot).
+- Opcional, a acordar con el grupo: constructor `ConflictoException(string, Exception)` en
+  `ExcepcionDominio.cs` para no perder la `DbUpdateConcurrencyException` original en la traza.
 - Hallazgo del `revisor` para Jurgen: la línea `_contexto.PagosDeuda.Add(pago)` de
   `DeudaDA.GuardarPagoAsync` es la que evita un 409 falso en cada pago. Para no depender de ella,
   conviene `Property(p => p.Id).ValueGeneratedNever()` en `PagoDeudaConfiguracion`; eso cambia el
