@@ -7,7 +7,7 @@ namespace Norte.Abstracciones.Modelo.Deudas;
 /// Responsable: Carlos.
 ///
 /// Paradigma orientado a objetos: los setters son privados; una deuda solo nace con
-/// <see cref="Crear"/> y su saldo solo cambia con <see cref="RegistrarPago"/> y, en las
+/// <see cref="Crear"/> y su saldo solo cambia con <see cref="RegistrarPago"/>, <see cref="Editar"/> y, en las
 /// recurrentes, con <see cref="RenovarHasta"/>, que protegen sus reglas (encapsulamiento). Así no puede existir una deuda con saldo negativo ni un pago
 /// que no quede en el historial.
 /// </summary>
@@ -51,13 +51,7 @@ public class Deuda
     {
         if (usuarioId == Guid.Empty)
             throw new ReglaNegocioException("La deuda debe pertenecer a un usuario.");
-        if (categoriaId == Guid.Empty)
-            throw new ReglaNegocioException("La categoría de la deuda es obligatoria.");
-        if (string.IsNullOrWhiteSpace(nombre))
-            throw new ReglaNegocioException("El nombre de la deuda es obligatorio.");
-        if (!Enum.IsDefined(tipo))
-            throw new ReglaNegocioException("El tipo de deuda no es válido.");
-        ValidarMonto(montoTotal, "El monto total");
+        ValidarDatos(nombre, tipo, categoriaId, montoTotal);
 
         return new Deuda
         {
@@ -71,6 +65,34 @@ public class Deuda
             EsRecurrente = esRecurrente,
             CategoriaId = categoriaId
         };
+    }
+
+    /// <summary>
+    /// Cambia los datos de la deuda protegiendo lo ya pagado: el historial de pagos no se toca y
+    /// el saldo se recalcula como total nuevo menos lo pagado en el período actual.
+    /// </summary>
+    public void Editar(string nombre, TipoDeuda tipo, Guid categoriaId, decimal montoTotal,
+        DateOnly fechaVencimiento, bool esRecurrente, DateOnly hoy)
+    {
+        ValidarDatos(nombre, tipo, categoriaId, montoTotal);
+
+        // Igual que al crear: una recurrente vencida generaría cargos automáticos atrasados.
+        if (esRecurrente && fechaVencimiento < hoy)
+            throw new ReglaNegocioException(
+                "Una deuda recurrente no puede quedar con el vencimiento pasado: indique el próximo vencimiento.");
+
+        var pagado = MontoTotal - MontoPendiente;
+        if (montoTotal < pagado)
+            throw new ReglaNegocioException(
+                $"El monto total ({montoTotal:0.00}) no puede ser menor que lo ya pagado en este período ({pagado:0.00}).");
+
+        Nombre = nombre.Trim();
+        Tipo = tipo;
+        CategoriaId = categoriaId;
+        MontoTotal = montoTotal;
+        MontoPendiente = montoTotal - pagado;
+        FechaVencimiento = fechaVencimiento;
+        EsRecurrente = esRecurrente;
     }
 
     /// <summary>
@@ -137,6 +159,18 @@ public class Deuda
     /// <summary>Qué parte del total ya se pagó, de 0 a 100, con dos decimales.</summary>
     public decimal PorcentajePagado() =>
         decimal.Round((MontoTotal - MontoPendiente) / MontoTotal * 100m, 2, MidpointRounding.AwayFromZero);
+
+    // Reglas comunes a Crear y Editar.
+    private static void ValidarDatos(string nombre, TipoDeuda tipo, Guid categoriaId, decimal montoTotal)
+    {
+        if (categoriaId == Guid.Empty)
+            throw new ReglaNegocioException("La categoría de la deuda es obligatoria.");
+        if (string.IsNullOrWhiteSpace(nombre))
+            throw new ReglaNegocioException("El nombre de la deuda es obligatorio.");
+        if (!Enum.IsDefined(tipo))
+            throw new ReglaNegocioException("El tipo de deuda no es válido.");
+        ValidarMonto(montoTotal, "El monto total");
+    }
 
     // La columna es numeric(18,2): se rechaza un monto con más de dos decimales en vez de
     // redondearlo a escondidas (riesgo 3). Repite la idea de IReglaMontoPositivo porque una

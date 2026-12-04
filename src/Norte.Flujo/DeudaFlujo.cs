@@ -68,13 +68,40 @@ public class DeudaFlujo : IDeudaFlujo
         if (fecha > hoy)
             throw new ReglaNegocioException("La fecha del pago no puede ser futura.");
 
-        var deuda = await _deudaDA.ObtenerParaPagarAsync(usuarioId, deudaId)
+        var deuda = await _deudaDA.ObtenerParaModificarAsync(usuarioId, deudaId)
             ?? throw new RecursoNoEncontradoException("la deuda", deudaId);
 
         // La entidad descuenta el saldo y crea el pago; el DA guarda ambos en una transacción.
         var pago = deuda.RegistrarPago(monto, fecha);
         await _deudaDA.GuardarPagoAsync(pago);
         return ADto(deuda, hoy, await NombreCategoriaAsync(deuda.CategoriaId));
+    }
+
+    public async Task<DeudaRespuestaDto> EditarAsync(Guid usuarioId, Guid deudaId, DeudaEdicionDto solicitud)
+    {
+        var montoTotal = solicitud.MontoTotal ?? 0m;
+        ValidarMonto(montoTotal, "El monto total");
+        var categoria = await ObtenerCategoriaDeGastoAsync(solicitud.CategoriaId);
+
+        var deuda = await _deudaDA.ObtenerParaModificarAsync(usuarioId, deudaId)
+            ?? throw new RecursoNoEncontradoException("la deuda", deudaId);
+        ValidarVersion(deuda, solicitud.Version);
+
+        var hoy = Hoy();
+        deuda.Editar(solicitud.Nombre, solicitud.Tipo ?? default, categoria.Id, montoTotal,
+            solicitud.FechaVencimiento ?? default, solicitud.EsRecurrente, hoy);
+        await _deudaDA.GuardarCambiosAsync(deuda);
+        return ADto(deuda, hoy, categoria.Nombre);
+    }
+
+    // Concurrencia optimista, primera capa: la versión que la web vio al abrir el formulario debe
+    // ser la actual. La segunda capa es el xmin en el DA, para lo que llegue entre leer y guardar.
+    private static void ValidarVersion(Deuda deuda, uint? versionVista)
+    {
+        if (versionVista != deuda.Version)
+            throw new ConflictoException(
+                "La deuda cambió mientras tenía el formulario abierto (llegó un pago o el cargo " +
+                "automático). Recargue para ver los datos actuales.");
     }
 
     // Las deudas solo usan categorías de gasto del catálogo existente (no se crean nuevas).
@@ -102,5 +129,5 @@ public class DeudaFlujo : IDeudaFlujo
     private static DeudaRespuestaDto ADto(Deuda deuda, DateOnly hoy, string? categoriaNombre) =>
         new(deuda.Id, deuda.Nombre, deuda.Tipo, deuda.MontoTotal, deuda.MontoPendiente,
             deuda.PorcentajePagado(), deuda.FechaVencimiento, deuda.EsRecurrente, deuda.CalcularEstado(hoy),
-            deuda.CategoriaId, categoriaNombre);
+            deuda.CategoriaId, categoriaNombre, deuda.Version);
 }

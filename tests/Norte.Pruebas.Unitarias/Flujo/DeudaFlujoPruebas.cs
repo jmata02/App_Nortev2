@@ -275,4 +275,70 @@ public class DeudaFlujoPruebas
 
         Assert.Equal("Servicios", Assert.Single(lista).CategoriaNombre);
     }
+
+    // ---------- Editar ----------
+
+    private static DeudaEdicionDto Edicion(Deuda deuda, decimal total = 1200m, uint? version = null) =>
+        new("Préstamo del carro", TipoDeuda.Prestamo, CategoriasPrueba.Servicios.Id, total,
+            Hoy.AddDays(30), false, version ?? deuda.Version);
+
+    [Fact]
+    public async Task EditarAsync_DatosValidos_GuardaYDevuelveElSaldoNuevo()
+    {
+        var deuda = NuevaDeuda(Ana, "Préstamo", 1000m, Hoy.AddDays(20));
+        deuda.RegistrarPago(400m, Hoy);
+        var da = new DeudaDAFake(deuda);
+
+        var respuesta = await NuevoFlujo(da).EditarAsync(Ana, deuda.Id, Edicion(deuda));
+
+        Assert.Single(da.CambiosGuardados);
+        Assert.Equal("Préstamo del carro", respuesta.Nombre);
+        Assert.Equal(1200m, respuesta.MontoTotal);
+        Assert.Equal(800m, respuesta.MontoPendiente);
+    }
+
+    [Fact]
+    public async Task EditarAsync_VersionDistinta_LanzaConflictoYNoGuarda()
+    {
+        var deuda = NuevaDeuda(Ana, "Préstamo", 1000m, Hoy.AddDays(20));
+        var da = new DeudaDAFake(deuda);
+
+        await Assert.ThrowsAsync<ConflictoException>(() =>
+            NuevoFlujo(da).EditarAsync(Ana, deuda.Id, Edicion(deuda, version: deuda.Version + 1)));
+        Assert.Empty(da.CambiosGuardados);
+        Assert.Equal("Préstamo", deuda.Nombre);
+    }
+
+    [Fact]
+    public async Task EditarAsync_DeudaDeOtroUsuario_LanzaNoEncontrado()
+    {
+        var deudaDeLuis = NuevaDeuda(Luis, "Préstamo", 1000m, Hoy.AddDays(20));
+        var da = new DeudaDAFake(deudaDeLuis);
+
+        await Assert.ThrowsAsync<RecursoNoEncontradoException>(() =>
+            NuevoFlujo(da).EditarAsync(Ana, deudaDeLuis.Id, Edicion(deudaDeLuis)));
+        Assert.Empty(da.CambiosGuardados);
+    }
+
+    [Fact]
+    public async Task EditarAsync_TotalMenorQueLoPagado_LanzaReglaNegocio()
+    {
+        var deuda = NuevaDeuda(Ana, "Préstamo", 1000m, Hoy.AddDays(20));
+        deuda.RegistrarPago(400m, Hoy);
+        var da = new DeudaDAFake(deuda);
+
+        await Assert.ThrowsAsync<ReglaNegocioException>(() =>
+            NuevoFlujo(da).EditarAsync(Ana, deuda.Id, Edicion(deuda, total: 300m)));
+        Assert.Empty(da.CambiosGuardados);
+    }
+
+    [Fact]
+    public async Task EditarAsync_CategoriaDeIngreso_LanzaReglaNegocio()
+    {
+        var deuda = NuevaDeuda(Ana, "Préstamo", 1000m, Hoy.AddDays(20));
+        var solicitud = Edicion(deuda) with { CategoriaId = CategoriasPrueba.Salario.Id };
+
+        await Assert.ThrowsAsync<ReglaNegocioException>(() =>
+            NuevoFlujo(new DeudaDAFake(deuda)).EditarAsync(Ana, deuda.Id, solicitud));
+    }
 }

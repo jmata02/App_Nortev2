@@ -11,14 +11,20 @@ public interface IDeudaDA
     /// La deuda del usuario lista para modificarse (con seguimiento de cambios), o null si no
     /// existe o es de otro usuario.
     /// </summary>
-    Task<Deuda?> ObtenerParaPagarAsync(Guid usuarioId, Guid deudaId);
+    Task<Deuda?> ObtenerParaModificarAsync(Guid usuarioId, Guid deudaId);
 
     Task AgregarAsync(Deuda deuda);
 
     /// <summary>
-    /// Guarda el pago y el nuevo saldo de su deuda (obtenida con ObtenerParaPagarAsync) en una
+    /// Guarda el pago y el nuevo saldo de su deuda (obtenida con ObtenerParaModificarAsync) en una
     /// sola transacción. Si otra solicitud cambió la deuda después de leerla, lanza
     /// ConflictoException (409) y no guarda nada.
     /// </summary>
     Task GuardarPagoAsync(PagoDeuda pago);
+
+    /// <summary>
+    /// Guarda los cambios de una deuda obtenida con ObtenerParaModificarAsync. Si otra solicitud
+    /// la cambió después de leerla, lanza ConflictoException (409) y no guarda nada.
+    /// </summary>
+    Task GuardarCambiosAsync(Deuda deuda);
 }

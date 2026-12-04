@@ -72,6 +72,26 @@ public class DeudaConcurrenciaPruebas
     }
 
     // Convierte la tarea en su resultado o en la excepción que lanzó, para comparar.
+    [Fact]
+    public async Task EditarAsync_EdicionYPagoSimultaneos_UnoSeGuardaYElOtroTerminaEnConflicto()
+    {
+        var da = new DeudaDASimultaneoFake(CopiaDeLaDeuda, solicitudesEsperadas: 2);
+        var flujo = NuevoFlujo(da);
+        // La web envía la versión que vio al abrir el formulario: la misma que leyó el pago.
+        var edicion = new DeudaEdicionDto("Préstamo del carro", TipoDeuda.Prestamo,
+            CategoriasPrueba.Servicios.Id, 1500m, Hoy.AddDays(30), false, Version: 0);
+
+        // El usuario guarda la edición justo cuando llega un pago: salen a la vez con Task.WhenAll.
+        var resultados = await Task.WhenAll(
+            Resultado(flujo.EditarAsync(Ana, Guid.NewGuid(), edicion)),
+            Resultado(flujo.RegistrarPagoAsync(Ana, Guid.NewGuid(), new PagoSolicitudDto(300m, null))));
+
+        // Solo uno de los dos cambios llega a la base; el otro recibe 409 y no pisa al primero.
+        Assert.Equal(1, da.CambiosGuardados.Count + da.PagosGuardados.Count);
+        Assert.Single(resultados.OfType<ConflictoException>());
+        Assert.Single(resultados.OfType<DeudaRespuestaDto>());
+    }
+
     private static async Task<object> Resultado(Task<DeudaRespuestaDto> tarea)
     {
         try

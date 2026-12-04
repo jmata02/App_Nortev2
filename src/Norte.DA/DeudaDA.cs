@@ -27,7 +27,7 @@ public class DeudaDA : IDeudaDA
             .ToListAsync();
 
     // Sin AsNoTracking: EF recuerda el xmin con que se leyó la deuda para compararlo al guardar.
-    public async Task<Deuda?> ObtenerParaPagarAsync(Guid usuarioId, Guid deudaId) =>
+    public async Task<Deuda?> ObtenerParaModificarAsync(Guid usuarioId, Guid deudaId) =>
         await _contexto.Deudas.FirstOrDefaultAsync(d => d.Id == deudaId && d.UsuarioId == usuarioId);
 
     public async Task AgregarAsync(Deuda deuda)
@@ -61,6 +61,22 @@ public class DeudaDA : IDeudaDA
             throw new ConflictoException(
                 "La deuda cambió mientras se registraba el pago (otro pago llegó al mismo tiempo). " +
                 "Recargue e intente de nuevo.");
+        }
+    }
+
+    public async Task GuardarCambiosAsync(Deuda deuda)
+    {
+        try
+        {
+            // Mismo "WHERE xmin = <versión leída>" que en el pago: si un pago o el cargo
+            // automático entró entre la lectura y este guardado, no se actualiza nada.
+            await _contexto.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ConflictoException(
+                "La deuda cambió mientras se guardaba (llegó un pago o el cargo automático). " +
+                "Recargue para ver los datos actuales.");
         }
     }
 }

@@ -50,6 +50,18 @@ cambio en `ReporteDA.ContarDeudasActivasAsync` (módulo de Jurgen) para excluir 
   una categoría inexistente o de ingreso; al listar pone los nombres con una sola consulta al
   catálogo. Pruebas: `CategoriasPrueba` (fakes) y 7 casos nuevos en `DeudaPruebas` y
   `DeudaFlujoPruebas`.
+- Edición: `Deuda.Editar(..., hoy)` valida igual que `Crear` (reglas comunes en `ValidarDatos`),
+  rechaza un total menor que lo pagado en el período (`MontoTotal - MontoPendiente`) y que una
+  recurrente quede vencida; recalcula el saldo como total nuevo − pagado y no toca el historial.
+  `PUT /api/deudas/{id}` con `DeudaEdicionDto` (incluye `Version`); `DeudaRespuestaDto` ahora
+  devuelve `Version`. Concurrencia optimista en dos capas: `DeudaFlujo.ValidarVersion` compara la
+  versión que vio la web (409 si la deuda cambió con el formulario abierto) y
+  `DeudaDA.GuardarCambiosAsync` guarda con `xmin` (409 si un pago o el cargo automático entra
+  entre la lectura y el guardado). `ObtenerParaPagarAsync` pasa a llamarse
+  `ObtenerParaModificarAsync`. Pruebas: 5 de la entidad, 5 del Flujo (versión distinta, deuda de
+  otro usuario → 404, total menor que lo pagado, categoría de ingreso) y edición contra pago
+  simultáneo con `Task.WhenAll` en `DeudaConcurrenciaPruebas` (`DeudaDASimultaneoFake` ganó
+  `GuardarCambiosAsync`).
 
 **Desvíos del documento:** categorías en deudas, edición y desactivación amplían la propuesta del
 Avance 1 (pedido de Carlos); se avisa al grupo.

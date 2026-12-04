@@ -289,4 +289,63 @@ public class DeudaPruebas
     {
         Assert.Equal(CategoriasPrueba.Servicios.Id, NuevaDeuda().CategoriaId);
     }
+
+    // ---------- Editar ----------
+
+    private static readonly DateOnly HoyEdicion = new(2026, 12, 4);
+
+    [Fact]
+    public void Editar_SubeElTotal_ElSaldoEsTotalNuevoMenosLoPagado()
+    {
+        var deuda = NuevaDeuda(100m);
+        deuda.RegistrarPago(30m, HoyEdicion);
+
+        deuda.Editar("Visa", TipoDeuda.TarjetaCredito, CategoriasPrueba.Servicios.Id, 150m, Vencimiento, false, HoyEdicion);
+
+        Assert.Equal(150m, deuda.MontoTotal);
+        Assert.Equal(120m, deuda.MontoPendiente);
+        Assert.Equal("Visa", deuda.Nombre);
+        Assert.Single(deuda.Pagos); // el historial no cambia
+    }
+
+    [Fact]
+    public void Editar_TotalIgualALoPagado_QuedaSinSaldo()
+    {
+        var deuda = NuevaDeuda(100m);
+        deuda.RegistrarPago(30m, HoyEdicion);
+
+        deuda.Editar("Tarjeta", TipoDeuda.TarjetaCredito, CategoriasPrueba.Servicios.Id, 30m, Vencimiento, false, HoyEdicion);
+
+        Assert.Equal(0m, deuda.MontoPendiente);
+    }
+
+    [Fact]
+    public void Editar_TotalMenorQueLoPagado_LanzaReglaNegocioYNoCambiaNada()
+    {
+        var deuda = NuevaDeuda(100m);
+        deuda.RegistrarPago(30m, HoyEdicion);
+
+        Assert.Throws<ReglaNegocioException>(() =>
+            deuda.Editar("Tarjeta", TipoDeuda.TarjetaCredito, CategoriasPrueba.Servicios.Id, 29.99m, Vencimiento, false, HoyEdicion));
+        Assert.Equal(100m, deuda.MontoTotal);
+        Assert.Equal(70m, deuda.MontoPendiente);
+    }
+
+    [Fact]
+    public void Editar_PasaARecurrenteConVencimientoPasado_LanzaReglaNegocio()
+    {
+        var deuda = NuevaDeuda();
+
+        Assert.Throws<ReglaNegocioException>(() =>
+            deuda.Editar("Tarjeta", TipoDeuda.TarjetaCredito, CategoriasPrueba.Servicios.Id, 100m,
+                HoyEdicion.AddDays(-1), esRecurrente: true, HoyEdicion));
+        Assert.False(deuda.EsRecurrente);
+    }
+
+    [Fact]
+    public void Editar_SinCategoria_LanzaReglaNegocio()
+    {
+        Assert.Throws<ReglaNegocioException>(() =>
+            NuevaDeuda().Editar("Tarjeta", TipoDeuda.TarjetaCredito, Guid.Empty, 100m, Vencimiento, false, HoyEdicion));
+    }
 }

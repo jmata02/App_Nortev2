@@ -12,4 +12,5 @@ public record DeudaRespuestaDto(
     bool EsRecurrente,
     EstadoPago Estado,
     Guid? CategoriaId,
-    string? CategoriaNombre); // null = "Sin categoría"
+    string? CategoriaNombre, // null = "Sin categoría"
+    uint Version);           // se devuelve al editar para detectar cambios (409)

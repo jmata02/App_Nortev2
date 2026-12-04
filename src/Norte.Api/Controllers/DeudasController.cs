@@ -46,4 +46,16 @@ public class DeudasController : ControllerBase, IDeudasController
     public async Task<IActionResult> RegistrarPagoAsync([FromRoute] Guid id, [FromBody] PagoSolicitudDto solicitud) =>
         StatusCode(StatusCodes.Status201Created,
             await _deudaFlujo.RegistrarPagoAsync(_usuarioActual.ObtenerId(), id, solicitud));
+
+    /// <summary>
+    /// Edita una deuda. Debe enviar la Version que recibió; si la deuda cambió desde entonces,
+    /// responde 409 y no guarda.
+    /// </summary>
+    [HttpPut("{id:guid}")]
+    [ProducesResponseType<DeudaRespuestaDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> EditarAsync([FromRoute] Guid id, [FromBody] DeudaEdicionDto solicitud) =>
+        Ok(await _deudaFlujo.EditarAsync(_usuarioActual.ObtenerId(), id, solicitud));
 }

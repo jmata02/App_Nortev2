@@ -10,10 +10,11 @@ namespace Norte.Pruebas.Unitarias.Fakes;
 /// - Cada lectura crea su propia deuda equivalente (mismos datos, otro Id), como dos
 ///   solicitudes que leen la misma fila con dos DbContext. El fake guarda la versión que vio
 ///   cada lectura y la reconoce por el DeudaId del pago.
-/// - ObtenerParaPagarAsync no responde hasta que todas las solicitudes leyeron: todas ven la
+/// - ObtenerParaModificarAsync no responde hasta que todas las solicitudes leyeron: todas ven la
 ///   misma versión (la peor carrera posible).
-/// - GuardarPagoAsync hace lo que el "WHERE xmin = versión leída": si la versión cambió desde
-///   la lectura, lanza ConflictoException igual que DeudaDA.
+/// - GuardarPagoAsync y GuardarCambiosAsync hacen lo que el "WHERE xmin = versión leída": si
+///   la versión cambió desde la lectura, lanzan ConflictoException igual que DeudaDA. Así se
+///   puede probar un pago contra otro, o una edición contra un pago.
 /// </summary>
 public class DeudaDASimultaneoFake : IDeudaDA
 {
@@ -26,6 +27,7 @@ public class DeudaDASimultaneoFake : IDeudaDA
     private int _version;
 
     public List<PagoDeuda> PagosGuardados { get; } = [];
+    public List<Deuda> CambiosGuardados { get; } = [];
 
     public DeudaDASimultaneoFake(Func<Deuda> leerCopia, int solicitudesEsperadas)
     {
@@ -33,7 +35,7 @@ public class DeudaDASimultaneoFake : IDeudaDA
         _solicitudesEsperadas = solicitudesEsperadas;
     }
 
-    public async Task<Deuda?> ObtenerParaPagarAsync(Guid usuarioId, Guid deudaId)
+    public async Task<Deuda?> ObtenerParaModificarAsync(Guid usuarioId, Guid deudaId)
     {
         Deuda copia;
         lock (_candado)
@@ -58,6 +60,18 @@ public class DeudaDASimultaneoFake : IDeudaDA
                 throw new ConflictoException("La deuda cambió mientras se registraba el pago.");
             _version++;
             PagosGuardados.Add(pago);
+        }
+        return Task.CompletedTask;
+    }
+
+    public Task GuardarCambiosAsync(Deuda deuda)
+    {
+        lock (_candado)
+        {
+            if (_versionLeida[deuda.Id] != _version)
+                throw new ConflictoException("La deuda cambió mientras se guardaba.");
+            _version++;
+            CambiosGuardados.Add(deuda);
         }
         return Task.CompletedTask;
     }

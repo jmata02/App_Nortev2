@@ -8,6 +8,7 @@ public class DeudaDAFake : IDeudaDA
 {
     public List<Deuda> Deudas { get; } = new();
     public List<PagoDeuda> PagosGuardados { get; } = new();
+    public List<Deuda> CambiosGuardados { get; } = new();
 
     public DeudaDAFake(params Deuda[] deudas)
     {
@@ -21,7 +22,7 @@ public class DeudaDAFake : IDeudaDA
             .ThenBy(d => d.Nombre)
             .ToList());
 
-    public Task<Deuda?> ObtenerParaPagarAsync(Guid usuarioId, Guid deudaId) =>
+    public Task<Deuda?> ObtenerParaModificarAsync(Guid usuarioId, Guid deudaId) =>
         Task.FromResult(Deudas.FirstOrDefault(d => d.Id == deudaId && d.UsuarioId == usuarioId));
 
     public Task AgregarAsync(Deuda deuda)
@@ -33,6 +34,12 @@ public class DeudaDAFake : IDeudaDA
     public Task GuardarPagoAsync(PagoDeuda pago)
     {
         PagosGuardados.Add(pago);
+        return Task.CompletedTask;
+    }
+
+    public Task GuardarCambiosAsync(Deuda deuda)
+    {
+        CambiosGuardados.Add(deuda);
         return Task.CompletedTask;
     }
 }
