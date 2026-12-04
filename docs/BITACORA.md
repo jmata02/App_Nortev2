@@ -145,6 +145,10 @@ del API. En `/verificar-integracion` (listo con observaciones) salió que los co
 tenían como autor "Zick": se configuró `user.name` = "Carlos Huete Carballo" en el repositorio y
 se reescribió el autor de los commits locales (aún sin push) con `git rebase --exec "git commit
 --amend --no-edit --reset-author"`.
+**Autoría de los primeros commits:** los dos primeros commits del repositorio, `f04105f` ("first
+commit") y `3afa739` ("Correccion del header del README"), tienen como autor "Zick". Carlos
+confirma que "Zick" es su usuario: esos commits son de Carlos Huete Carballo. No se reescriben
+porque ya están en `dev` y `main`.
 
 **Pendiente:** decidir con el grupo qué es "hoy" para el usuario: el API usa la fecha UTC y la web
 la local, así que en Costa Rica después de las 6 p. m. una recurrente que vence "hoy" pasa la
