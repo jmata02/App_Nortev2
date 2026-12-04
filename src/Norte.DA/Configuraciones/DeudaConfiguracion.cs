@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Norte.Abstracciones.Modelo.Categorias;
 using Norte.Abstracciones.Modelo.Deudas;
 using Norte.Abstracciones.Modelo.Usuarios;
 
@@ -16,6 +17,10 @@ public class DeudaConfiguracion : IEntityTypeConfiguration<Deuda>
         // Npgsql mapea un uint con IsRowVersion a la columna de sistema xmin (riesgo 6).
         entidad.Property(d => d.Version).IsRowVersion();
         entidad.HasOne<Usuario>().WithMany().HasForeignKey(d => d.UsuarioId);
+        // Nullable: las deudas anteriores quedan sin categoría. Restrict: no se puede borrar una
+        // categoría que usan deudas (requiere migración).
+        entidad.HasOne<Categoria>().WithMany().HasForeignKey(d => d.CategoriaId)
+            .IsRequired(false).OnDelete(DeleteBehavior.Restrict);
         entidad.HasMany(d => d.Pagos).WithOne().HasForeignKey(p => p.DeudaId);
         // Pagos es de solo lectura: EF Core llena y lee la lista privada _pagos.
         entidad.Navigation(d => d.Pagos).UsePropertyAccessMode(PropertyAccessMode.Field);

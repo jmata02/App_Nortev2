@@ -1,5 +1,6 @@
 using Norte.Abstracciones.Modelo.Comun;
 using Norte.Abstracciones.Modelo.Deudas;
+using Norte.Pruebas.Unitarias.Fakes;
 
 namespace Norte.Pruebas.Unitarias.Modelo;
 
@@ -9,14 +10,14 @@ public class DeudaPruebas
     private static readonly DateOnly Vencimiento = new(2026, 12, 15);
 
     private static Deuda NuevaDeuda(decimal montoTotal = 100m) =>
-        Deuda.Crear(UsuarioId, "Tarjeta", TipoDeuda.TarjetaCredito, montoTotal, Vencimiento, esRecurrente: false);
+        Deuda.Crear(UsuarioId, "Tarjeta", TipoDeuda.TarjetaCredito, montoTotal, Vencimiento, esRecurrente: false, categoriaId: CategoriasPrueba.Servicios.Id);
 
     // ---------- Crear ----------
 
     [Fact]
     public void Crear_DatosValidos_SaldoIgualAlTotalYSinPagos()
     {
-        var deuda = Deuda.Crear(UsuarioId, "  Préstamo  ", TipoDeuda.Prestamo, 2500.50m, Vencimiento, true);
+        var deuda = Deuda.Crear(UsuarioId, "  Préstamo  ", TipoDeuda.Prestamo, 2500.50m, Vencimiento, true, categoriaId: CategoriasPrueba.Servicios.Id);
 
         Assert.NotEqual(Guid.Empty, deuda.Id);
         Assert.Equal("Préstamo", deuda.Nombre);
@@ -38,21 +39,21 @@ public class DeudaPruebas
     public void Crear_SinNombre_LanzaReglaNegocio()
     {
         Assert.Throws<ReglaNegocioException>(() =>
-            Deuda.Crear(UsuarioId, " ", TipoDeuda.Otro, 10m, Vencimiento, false));
+            Deuda.Crear(UsuarioId, " ", TipoDeuda.Otro, 10m, Vencimiento, false, categoriaId: CategoriasPrueba.Servicios.Id));
     }
 
     [Fact]
     public void Crear_SinUsuario_LanzaReglaNegocio()
     {
         Assert.Throws<ReglaNegocioException>(() =>
-            Deuda.Crear(Guid.Empty, "Tarjeta", TipoDeuda.Otro, 10m, Vencimiento, false));
+            Deuda.Crear(Guid.Empty, "Tarjeta", TipoDeuda.Otro, 10m, Vencimiento, false, categoriaId: CategoriasPrueba.Servicios.Id));
     }
 
     [Fact]
     public void Crear_TipoInexistente_LanzaReglaNegocio()
     {
         Assert.Throws<ReglaNegocioException>(() =>
-            Deuda.Crear(UsuarioId, "Tarjeta", (TipoDeuda)99, 10m, Vencimiento, false));
+            Deuda.Crear(UsuarioId, "Tarjeta", (TipoDeuda)99, 10m, Vencimiento, false, categoriaId: CategoriasPrueba.Servicios.Id));
     }
 
     // ---------- RegistrarPago ----------
@@ -138,7 +139,7 @@ public class DeudaPruebas
     // ---------- RenovarHasta (deudas recurrentes; vencimiento 15/12/2026) ----------
 
     private static Deuda NuevaRecurrente(decimal montoTotal = 8000m, DateOnly? vence = null) =>
-        Deuda.Crear(UsuarioId, "Streaming", TipoDeuda.Suscripcion, montoTotal, vence ?? Vencimiento, esRecurrente: true);
+        Deuda.Crear(UsuarioId, "Streaming", TipoDeuda.Suscripcion, montoTotal, vence ?? Vencimiento, esRecurrente: true, categoriaId: CategoriasPrueba.Servicios.Id);
 
     [Fact]
     public void RenovarHasta_NoRecurrente_LanzaReglaNegocio()
@@ -272,5 +273,20 @@ public class DeudaPruebas
         deuda.RegistrarPago(99.99m, Vencimiento);
 
         Assert.Equal(EstadoPago.Atrasado, deuda.CalcularEstado(Vencimiento.AddDays(1)));
+    }
+
+    // ---------- Categoría ----------
+
+    [Fact]
+    public void Crear_SinCategoria_LanzaReglaNegocio()
+    {
+        Assert.Throws<ReglaNegocioException>(() =>
+            Deuda.Crear(UsuarioId, "Tarjeta", TipoDeuda.Otro, 10m, Vencimiento, false, Guid.Empty));
+    }
+
+    [Fact]
+    public void Crear_ConCategoria_LaGuarda()
+    {
+        Assert.Equal(CategoriasPrueba.Servicios.Id, NuevaDeuda().CategoriaId);
     }
 }

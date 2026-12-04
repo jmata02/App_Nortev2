@@ -17,10 +17,10 @@ public class DeudaConcurrenciaPruebas
     private static readonly DateOnly Hoy = new(2026, 12, 3);
 
     private static Deuda CopiaDeLaDeuda() =>
-        Deuda.Crear(Ana, "Préstamo", TipoDeuda.Prestamo, 1000m, Hoy.AddDays(10), esRecurrente: false);
+        Deuda.Crear(Ana, "Préstamo", TipoDeuda.Prestamo, 1000m, Hoy.AddDays(10), esRecurrente: false, categoriaId: CategoriasPrueba.Servicios.Id);
 
     private static DeudaFlujo NuevoFlujo(DeudaDASimultaneoFake da) =>
-        new(da, new ReglaMontoPositivo(), new RelojFijo(2026, 12, 3));
+        new(da, CategoriasPrueba.Catalogo(), new ReglaMontoPositivo(), new RelojFijo(2026, 12, 3));
 
     [Fact]
     public async Task RegistrarPagoAsync_DosPagosSimultaneos_SeGuardaUnoYElOtroTerminaEnConflicto()

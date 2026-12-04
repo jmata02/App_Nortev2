@@ -15,13 +15,13 @@ public class DeudaFlujoPruebas
     private static readonly DateOnly Hoy = new(2026, 12, 3);
 
     private static DeudaFlujo NuevoFlujo(DeudaDAFake da) =>
-        new(da, new ReglaMontoPositivo(), new RelojFijo(2026, 12, 3));
+        new(da, CategoriasPrueba.Catalogo(), new ReglaMontoPositivo(), new RelojFijo(2026, 12, 3));
 
     private static Deuda NuevaDeuda(Guid usuarioId, string nombre, decimal total, DateOnly vence) =>
-        Deuda.Crear(usuarioId, nombre, TipoDeuda.Prestamo, total, vence, esRecurrente: false);
+        Deuda.Crear(usuarioId, nombre, TipoDeuda.Prestamo, total, vence, esRecurrente: false, categoriaId: CategoriasPrueba.Servicios.Id);
 
     private static DeudaSolicitudDto Solicitud(decimal? monto = 300000m) =>
-        new("Tarjeta Visa", TipoDeuda.TarjetaCredito, monto, new DateOnly(2026, 12, 28), true);
+        new("Tarjeta Visa", TipoDeuda.TarjetaCredito, monto, new DateOnly(2026, 12, 28), true, CategoriasPrueba.Servicios.Id);
 
     // ---------- Crear ----------
 
@@ -64,7 +64,7 @@ public class DeudaFlujoPruebas
     public async Task CrearAsync_RecurrenteYaVencida_LanzaReglaNegocioYNoGuarda()
     {
         var da = new DeudaDAFake();
-        var solicitud = new DeudaSolicitudDto("Streaming", TipoDeuda.Suscripcion, 8000m, Hoy.AddDays(-1), true);
+        var solicitud = new DeudaSolicitudDto("Streaming", TipoDeuda.Suscripcion, 8000m, Hoy.AddDays(-1), true, CategoriasPrueba.Servicios.Id);
 
         await Assert.ThrowsAsync<ReglaNegocioException>(() => NuevoFlujo(da).CrearAsync(Ana, solicitud));
         Assert.Empty(da.Deudas);
@@ -74,7 +74,7 @@ public class DeudaFlujoPruebas
     public async Task CrearAsync_RecurrenteQueVenceHoy_SeGuarda()
     {
         var da = new DeudaDAFake();
-        var solicitud = new DeudaSolicitudDto("Streaming", TipoDeuda.Suscripcion, 8000m, Hoy, true);
+        var solicitud = new DeudaSolicitudDto("Streaming", TipoDeuda.Suscripcion, 8000m, Hoy, true, CategoriasPrueba.Servicios.Id);
 
         var respuesta = await NuevoFlujo(da).CrearAsync(Ana, solicitud);
 
@@ -86,7 +86,7 @@ public class DeudaFlujoPruebas
     public async Task CrearAsync_NoRecurrenteYaVencida_SeGuardaComoAtrasada()
     {
         var da = new DeudaDAFake();
-        var solicitud = new DeudaSolicitudDto("Préstamo", TipoDeuda.Prestamo, 50000m, Hoy.AddDays(-30), false);
+        var solicitud = new DeudaSolicitudDto("Préstamo", TipoDeuda.Prestamo, 50000m, Hoy.AddDays(-30), false, CategoriasPrueba.Servicios.Id);
 
         var respuesta = await NuevoFlujo(da).CrearAsync(Ana, solicitud);
 
@@ -222,10 +222,57 @@ public class DeudaFlujoPruebas
         var reloj = new RelojFijo(new DateTimeOffset(2026, 12, 2, 21, 0, 0, TimeSpan.FromHours(-6)));
         var deuda = NuevaDeuda(Ana, "Préstamo", 1000m, Hoy);
         var da = new DeudaDAFake(deuda);
-        var flujo = new DeudaFlujo(da, new ReglaMontoPositivo(), reloj);
+        var flujo = new DeudaFlujo(da, CategoriasPrueba.Catalogo(), new ReglaMontoPositivo(), reloj);
 
         await flujo.RegistrarPagoAsync(Ana, deuda.Id, new PagoSolicitudDto(10m, Hoy));
 
         Assert.Single(da.PagosGuardados);
+    }
+
+    // ---------- Categoría ----------
+
+    [Fact]
+    public async Task CrearAsync_CategoriaInexistente_LanzaReglaNegocio()
+    {
+        var solicitud = Solicitud() with { CategoriaId = Guid.NewGuid() };
+
+        await Assert.ThrowsAsync<ReglaNegocioException>(() => NuevoFlujo(new DeudaDAFake()).CrearAsync(Ana, solicitud));
+    }
+
+    [Fact]
+    public async Task CrearAsync_CategoriaDeIngreso_LanzaReglaNegocio()
+    {
+        var da = new DeudaDAFake();
+        var solicitud = Solicitud() with { CategoriaId = CategoriasPrueba.Salario.Id };
+
+        await Assert.ThrowsAsync<ReglaNegocioException>(() => NuevoFlujo(da).CrearAsync(Ana, solicitud));
+        Assert.Empty(da.Deudas);
+    }
+
+    [Fact]
+    public async Task CrearAsync_SinCategoria_LanzaReglaNegocio()
+    {
+        var solicitud = Solicitud() with { CategoriaId = null };
+
+        await Assert.ThrowsAsync<ReglaNegocioException>(() => NuevoFlujo(new DeudaDAFake()).CrearAsync(Ana, solicitud));
+    }
+
+    [Fact]
+    public async Task CrearAsync_CategoriaDeGasto_DevuelveSuNombre()
+    {
+        var respuesta = await NuevoFlujo(new DeudaDAFake()).CrearAsync(Ana, Solicitud());
+
+        Assert.Equal(CategoriasPrueba.Servicios.Id, respuesta.CategoriaId);
+        Assert.Equal("Servicios", respuesta.CategoriaNombre);
+    }
+
+    [Fact]
+    public async Task ListarAsync_IncluyeElNombreDeLaCategoria()
+    {
+        var da = new DeudaDAFake(NuevaDeuda(Ana, "Préstamo", 1000m, Hoy.AddDays(20)));
+
+        var lista = await NuevoFlujo(da).ListarAsync(Ana);
+
+        Assert.Equal("Servicios", Assert.Single(lista).CategoriaNombre);
     }
 }

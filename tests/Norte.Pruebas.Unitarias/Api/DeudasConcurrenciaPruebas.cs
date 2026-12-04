@@ -24,10 +24,10 @@ public class DeudasConcurrenciaPruebas
     private static readonly Guid Ana = Guid.NewGuid();
 
     private static Deuda CopiaDeLaDeuda() =>
-        Deuda.Crear(Ana, "Préstamo", TipoDeuda.Prestamo, 1000m, new DateOnly(2026, 12, 20), esRecurrente: false);
+        Deuda.Crear(Ana, "Préstamo", TipoDeuda.Prestamo, 1000m, new DateOnly(2026, 12, 20), esRecurrente: false, categoriaId: CategoriasPrueba.Servicios.Id);
 
     private static DeudasController NuevoController(DeudaDASimultaneoFake da) =>
-        new(new DeudaFlujo(da, new ReglaMontoPositivo(), new RelojFijo(2026, 12, 4)), new UsuarioActualFake(Ana));
+        new(new DeudaFlujo(da, CategoriasPrueba.Catalogo(), new ReglaMontoPositivo(), new RelojFijo(2026, 12, 4)), new UsuarioActualFake(Ana));
 
     [Fact]
     public async Task RegistrarPago_DosPagosSimultaneos_UnoRecibe201YElOtro409()

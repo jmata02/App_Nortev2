@@ -29,6 +29,12 @@ public class Deuda
     public DateOnly FechaVencimiento { get; private set; }
     public bool EsRecurrente { get; private set; }
 
+    /// <summary>
+    /// Categoría de gasto del catálogo compartido; sus pagos la heredan. Es null solo en deudas
+    /// registradas antes de que existiera (se muestran como "Sin categoría" hasta editarlas).
+    /// </summary>
+    public Guid? CategoriaId { get; private set; }
+
     /// <summary>Token de concurrencia optimista (columna xmin de PostgreSQL, riesgo 6).</summary>
     public uint Version { get; private set; }
 
@@ -41,10 +47,12 @@ public class Deuda
 
     /// <summary>Fábrica: crea una deuda nueva validando sus datos. El saldo empieza igual al total.</summary>
     public static Deuda Crear(Guid usuarioId, string nombre, TipoDeuda tipo, decimal montoTotal,
-        DateOnly fechaVencimiento, bool esRecurrente)
+        DateOnly fechaVencimiento, bool esRecurrente, Guid categoriaId)
     {
         if (usuarioId == Guid.Empty)
             throw new ReglaNegocioException("La deuda debe pertenecer a un usuario.");
+        if (categoriaId == Guid.Empty)
+            throw new ReglaNegocioException("La categoría de la deuda es obligatoria.");
         if (string.IsNullOrWhiteSpace(nombre))
             throw new ReglaNegocioException("El nombre de la deuda es obligatorio.");
         if (!Enum.IsDefined(tipo))
@@ -60,7 +68,8 @@ public class Deuda
             MontoTotal = montoTotal,
             MontoPendiente = montoTotal,
             FechaVencimiento = fechaVencimiento,
-            EsRecurrente = esRecurrente
+            EsRecurrente = esRecurrente,
+            CategoriaId = categoriaId
         };
     }
 

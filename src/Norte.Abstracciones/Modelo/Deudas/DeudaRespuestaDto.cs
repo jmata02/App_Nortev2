@@ -10,4 +10,6 @@ public record DeudaRespuestaDto(
     decimal PorcentajePagado,
     DateOnly FechaVencimiento,
     bool EsRecurrente,
-    EstadoPago Estado);
+    EstadoPago Estado,
+    Guid? CategoriaId,
+    string? CategoriaNombre); // null = "Sin categoría"

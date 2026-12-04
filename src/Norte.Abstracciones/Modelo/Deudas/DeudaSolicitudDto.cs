@@ -17,4 +17,8 @@ public record DeudaSolicitudDto(
     [Required(ErrorMessage = "La fecha de vencimiento es obligatoria.")]
     DateOnly? FechaVencimiento,
 
-    bool EsRecurrente);
+    bool EsRecurrente,
+
+    // El Flujo valida que exista en el catálogo y que sea de tipo Gasto.
+    [Required(ErrorMessage = "La categoría es obligatoria.")]
+    Guid? CategoriaId);

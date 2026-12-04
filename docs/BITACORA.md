@@ -36,6 +36,30 @@ se hizo, quién lo hizo, qué decisiones se tomaron y qué falta. También alime
 
 ### 2026-12-04 · Carlos (con Claude) · Deudas y pagos recurrentes · `feature/modulo-deudas`
 
+#### Segunda parte: categorías, edición y desactivación
+
+**Pedido:** categoría de gasto en cada deuda, editar deudas (`PUT /api/deudas/{id}`) con
+concurrencia optimista, y desactivar/reactivar sin perder historial. Carlos aprobó el plan y el
+cambio en `ReporteDA.ContarDeudasActivasAsync` (módulo de Jurgen) para excluir las inactivas.
+
+**Hecho:**
+- Categoría: `Deuda.CategoriaId` (`Guid?`, setter privado; `Deuda.Crear` la exige),
+  `DeudaConfiguracion` con llave foránea nullable a `categorias` y `OnDelete(Restrict)`.
+  `DeudaSolicitudDto.CategoriaId` obligatoria; `DeudaRespuestaDto` trae `CategoriaId` y
+  `CategoriaNombre` (null = "Sin categoría"). `DeudaFlujo` recibe `ICategoriaDA` y rechaza con 400
+  una categoría inexistente o de ingreso; al listar pone los nombres con una sola consulta al
+  catálogo. Pruebas: `CategoriasPrueba` (fakes) y 7 casos nuevos en `DeudaPruebas` y
+  `DeudaFlujoPruebas`.
+
+**Desvíos del documento:** categorías en deudas, edición y desactivación amplían la propuesta del
+Avance 1 (pedido de Carlos); se avisa al grupo.
+
+**Pendiente:** **requiere migración** (Jurgen): columna `CategoriaId uuid NULL` en `deudas` con
+llave foránea a `categorias` (`ON DELETE RESTRICT`). Hasta entonces el API no puede leer deudas
+contra PostgreSQL.
+
+#### Primera parte: pagos recurrentes, prueba del 409 y web
+
 **Pedido:** `GeneradorPagosRecurrentesTarea` (`BackgroundService` + `PeriodicTimer`) y
 `ProcesadorPagosRecurrentes` en `Norte.Servicios`, según su README. Después: prueba con
 `Task.WhenAll` que mande pagos simultáneos y verifique el 409 (idea de
