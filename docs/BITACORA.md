@@ -207,10 +207,9 @@ llave foránea a `categorias` (`ON DELETE RESTRICT`) y columna `EsActiva boolean
 DEFAULT true` (que `AddColumn` lleve `defaultValue: true`). Hasta entonces fallan
 `/api/deudas`, el Dashboard (`ContarDeudasActivasAsync`) y el ciclo de pagos recurrentes: **no
 hacer merge a `dev` sin la migración**. Ya se probó contra PostgreSQL con columnas temporales
-(ver Hecho); cuando exista la migración, repetir una prueba corta y revisar la web en el
-navegador (no se probó en el navegador). Datos de prueba en la base local: usuario
-`prueba.edicion.*@norte.test`. Pendiente con el
-grupo: "hoy" UTC en el API y local en la web (ahora afecta también editar y el texto de
+y en el navegador (ver Hecho); cuando exista la migración, repetir una prueba corta. Datos de
+prueba en la base local: usuarios `prueba.edicion.*` y `prueba.historial.*@norte.test`. Entrada
+en `CHANGELOG.md` al cerrar el PR. Pendiente con el grupo: "hoy" UTC en el API y local en la web (ahora afecta también editar y el texto de
 reactivar); la categoría todavía no llega a Presupuestos ni a los reportes.
 
 #### Primera parte: pagos recurrentes, prueba del 409 y web
