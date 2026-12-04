@@ -128,6 +128,15 @@ cambio en `ReporteDA.ContarDeudasActivasAsync` (módulo de Jurgen) para excluir 
   `aria-expanded` y `aria-controls`; los abiertos se guardan en un `Set` aparte de la acción
   abierta, y el componente se monta con `key={deuda.version}`, así que se recarga solo cuando un
   pago cambia la deuda.
+- Filtros de la lista (solo web, sobre lo ya cargado): estado (el `estado` que calcula el API),
+  categoría (las de gasto de `listarCategorias('Gasto')` más "Sin categoría") y tipo, combinables
+  entre sí y con Activas/Inactivas (`cumpleFiltros` + `useMemo`). Manejadores
+  `manejarCambioFiltroLista` (onChange) y `manejarClicLimpiar` (onClick) comentados como paradigma
+  orientado a eventos. "Limpiar filtros" y mensaje "Ninguna deuda coincide con los filtros"
+  distinto de "no tiene deudas". Los filtros viven en el estado de la página: no se pierden al
+  recargar tras pagar, editar o desactivar. Rejilla `auto-fit` (una columna en celular), solo
+  tokens. En la vista Inactivas el filtro de estado usa el estado del API aunque la tarjeta diga
+  "Inactiva" (opción aprobada en el plan).
 
 **Decisiones:** categoría solo de gasto y del catálogo existente; `GET ?activas` (activas por
 defecto); concurrencia de la edición en dos capas (versión en el Flujo y `xmin` en el DA);

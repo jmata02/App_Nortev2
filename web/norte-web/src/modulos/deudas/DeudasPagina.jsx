@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { listarCategorias } from '../../api/categoriasApi.js'
 import { desactivarDeuda, listarDeudas, reactivarDeuda } from '../../api/deudasApi.js'
 import { BarraProgreso, Chip } from '../../componentes/Indicadores.jsx'
 import Panel from '../../componentes/Panel.jsx'
@@ -9,7 +10,7 @@ import { formatearFecha } from './fechas.js'
 import FormularioDeuda from './FormularioDeuda.jsx'
 import FormularioPago from './FormularioPago.jsx'
 import HistorialPagos from './HistorialPagos.jsx'
-import { nombreTipo } from './tiposDeuda.js'
+import { nombreTipo, TIPOS_DEUDA } from './tiposDeuda.js'
 import './Deudas.css'
 
 // Cómo se ve cada estado de la propuesta: al día, pendiente o atrasado.
@@ -17,6 +18,19 @@ const PRESENTACION_ESTADO = {
   AlDia: { texto: 'Al día', estilo: 'ok' },
   Pendiente: { texto: 'Pendiente', estilo: 'pendiente' },
   Atrasado: { texto: 'Atrasado', estilo: 'alerta' },
+}
+
+// Filtros sobre la lista ya cargada. '' = todos; SIN_CATEGORIA = deudas viejas sin categoría.
+const SIN_CATEGORIA = 'sin-categoria'
+const FILTROS_VACIOS = { estado: '', categoria: '', tipo: '' }
+
+/** ¿La deuda pasa los tres filtros? Usa el estado que calculó el API (la web no lo recalcula). */
+function cumpleFiltros(deuda, { estado, categoria, tipo }) {
+  if (estado && deuda.estado !== estado) return false
+  if (categoria === SIN_CATEGORIA && deuda.categoriaId) return false
+  if (categoria && categoria !== SIN_CATEGORIA && deuda.categoriaId !== categoria) return false
+  if (tipo && deuda.tipo !== tipo) return false
+  return true
 }
 
 const FILTROS = [
@@ -41,6 +55,23 @@ export default function DeudasPagina() {
   // Historiales abiertos (ids). Van aparte de `accion` para que el historial siga visible mientras
   // se registra un pago y se actualice cuando el pago se guarda.
   const [historiales, setHistoriales] = useState(() => new Set())
+  // Viven en la página: se mantienen al recargar la lista y al cambiar entre activas e inactivas.
+  const [filtros, setFiltros] = useState(FILTROS_VACIOS)
+  const [categorias, setCategorias] = useState([])
+
+  // Categorías de gasto para el filtro (si fallan, el filtro solo ofrece "Sin categoría").
+  useEffect(() => {
+    let vigente = true
+    listarCategorias('Gasto')
+      .then((lista) => vigente && setCategorias(lista))
+      .catch(() => {})
+    return () => {
+      vigente = false
+    }
+  }, [])
+
+  const deudasVisibles = useMemo(() => deudas.filter((d) => cumpleFiltros(d, filtros)), [deudas, filtros])
+  const hayFiltros = Object.values(filtros).some(Boolean)
 
   // Carga (y recarga cuando cambia `version` o el filtro).
   useEffect(() => {
@@ -75,6 +106,16 @@ export default function DeudasPagina() {
       else nuevos.add(deudaId)
       return nuevos
     })
+
+  // Paradigma orientado a eventos: cada onChange de un filtro actualiza solo ese campo; la lista
+  // visible se recalcula sola (useMemo) sin volver a pedir datos al API.
+  const manejarCambioFiltroLista = (evento) => {
+    const { name, value } = evento.target
+    setFiltros((anteriores) => ({ ...anteriores, [name]: value }))
+  }
+
+  // Paradigma orientado a eventos: el clic en "Limpiar filtros" vuelve a mostrar todas las deudas.
+  const manejarClicLimpiar = () => setFiltros(FILTROS_VACIOS)
 
   const manejarCambioFiltro = (activas) => {
     setAccion(null)
@@ -151,6 +192,46 @@ export default function DeudasPagina() {
         ))}
       </div>
 
+      <div className="deudas__filtros" role="group" aria-label="Filtrar deudas">
+        <div className="campo">
+          <label htmlFor="filtro-estado">Estado</label>
+          <select id="filtro-estado" name="estado" value={filtros.estado} onChange={manejarCambioFiltroLista}>
+            <option value="">Todos</option>
+            {Object.entries(PRESENTACION_ESTADO).map(([valor, { texto }]) => (
+              <option key={valor} value={valor}>
+                {texto}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="campo">
+          <label htmlFor="filtro-categoria">Categoría</label>
+          <select id="filtro-categoria" name="categoria" value={filtros.categoria} onChange={manejarCambioFiltroLista}>
+            <option value="">Todas</option>
+            {categorias.map(({ id, nombre }) => (
+              <option key={id} value={id}>
+                {nombre}
+              </option>
+            ))}
+            <option value={SIN_CATEGORIA}>Sin categoría</option>
+          </select>
+        </div>
+        <div className="campo">
+          <label htmlFor="filtro-tipo">Tipo</label>
+          <select id="filtro-tipo" name="tipo" value={filtros.tipo} onChange={manejarCambioFiltroLista}>
+            <option value="">Todos</option>
+            {TIPOS_DEUDA.map(({ valor, nombre }) => (
+              <option key={valor} value={valor}>
+                {nombre}
+              </option>
+            ))}
+          </select>
+        </div>
+        <button className="filtro deudas__limpiar" type="button" onClick={manejarClicLimpiar} disabled={!hayFiltros}>
+          Limpiar filtros
+        </button>
+      </div>
+
       {aviso && (
         <p className="mensaje-error" role="alert">
           {aviso}
@@ -173,8 +254,17 @@ export default function DeudasPagina() {
         </p>
       )}
 
+      {!cargando && !error && deudas.length > 0 && deudasVisibles.length === 0 && (
+        <p className="deudas__vacio" role="status">
+          Ninguna deuda coincide con los filtros.{' '}
+          <button className="deudas__enlace" type="button" onClick={manejarClicLimpiar}>
+            Limpiar filtros
+          </button>
+        </p>
+      )}
+
       <div className="tarjetas" aria-busy={cargando}>
-        {deudas.map((deuda, posicion) => {
+        {deudasVisibles.map((deuda, posicion) => {
           // Un estado desconocido se muestra tal cual en vez de romper la página.
           const { texto, estilo } = deuda.esActiva
             ? (PRESENTACION_ESTADO[deuda.estado] ?? { texto: deuda.estado, estilo: 'pendiente' })

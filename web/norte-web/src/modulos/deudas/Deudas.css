@@ -157,3 +157,37 @@
 .historial__origen--automatico {
   color: var(--color-violeta);
 }
+
+/* Filtros de la lista: se acomodan en columnas según el ancho (una sola en celular). */
+.deudas__filtros {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  align-items: end;
+  gap: var(--espacio-2) var(--espacio-3);
+  margin-bottom: var(--espacio-3);
+}
+
+.deudas__filtros .campo {
+  margin-bottom: 0;
+}
+
+.deudas__limpiar {
+  justify-self: start;
+}
+
+.deudas__limpiar:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+/* Botón con aspecto de enlace dentro del mensaje "ninguna coincide". */
+.deudas__enlace {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-violeta);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
