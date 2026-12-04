@@ -25,6 +25,15 @@ public class DeudaDAFake : IDeudaDA
     public Task<Deuda?> ObtenerParaModificarAsync(Guid usuarioId, Guid deudaId) =>
         Task.FromResult(Deudas.FirstOrDefault(d => d.Id == deudaId && d.UsuarioId == usuarioId));
 
+    // Igual que el DA real: null si la deuda no es del usuario; si no, sus pagos del más reciente
+    // al más antiguo (desempate por Id).
+    public Task<IReadOnlyList<PagoDeuda>?> ListarPagosAsync(Guid usuarioId, Guid deudaId) =>
+        Task.FromResult<IReadOnlyList<PagoDeuda>?>(
+            Deudas.FirstOrDefault(d => d.Id == deudaId && d.UsuarioId == usuarioId)?.Pagos
+                .OrderByDescending(p => p.Fecha)
+                .ThenBy(p => p.Id)
+                .ToList());
+
     public Task AgregarAsync(Deuda deuda)
     {
         Deudas.Add(deuda);

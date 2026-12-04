@@ -40,6 +40,15 @@ public class DeudasController : ControllerBase, IDeudasController
     public async Task<IActionResult> ListarAsync([FromQuery] bool activas = true) =>
         Ok(await _deudaFlujo.ListarAsync(_usuarioActual.ObtenerId(), activas));
 
+    /// <summary>
+    /// Historial de pagos de una deuda (activa o inactiva), del más reciente al más antiguo.
+    /// </summary>
+    [HttpGet("{id:guid}/pagos")]
+    [ProducesResponseType<IReadOnlyList<PagoRespuestaDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ListarPagosAsync([FromRoute] Guid id) =>
+        Ok(await _deudaFlujo.ListarPagosAsync(_usuarioActual.ObtenerId(), id));
+
     /// <summary>Abona a una deuda y devuelve la deuda con el saldo actualizado.</summary>
     [HttpPost("{id:guid}/pagos")]
     [ProducesResponseType<DeudaRespuestaDto>(StatusCodes.Status201Created)]

@@ -58,6 +58,13 @@ public class DeudaFlujo : IDeudaFlujo
             .ToList();
     }
 
+    public async Task<IReadOnlyList<PagoRespuestaDto>> ListarPagosAsync(Guid usuarioId, Guid deudaId)
+    {
+        var pagos = await _deudaDA.ListarPagosAsync(usuarioId, deudaId)
+            ?? throw new RecursoNoEncontradoException("la deuda", deudaId);
+        return pagos.Select(p => new PagoRespuestaDto(p.Id, p.Monto, p.Fecha, p.EsAutomatico)).ToList();
+    }
+
     public async Task<DeudaRespuestaDto> RegistrarPagoAsync(Guid usuarioId, Guid deudaId, PagoSolicitudDto solicitud)
     {
         var monto = solicitud.Monto ?? 0m;

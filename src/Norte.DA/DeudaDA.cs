@@ -30,6 +30,24 @@ public class DeudaDA : IDeudaDA
     public async Task<Deuda?> ObtenerParaModificarAsync(Guid usuarioId, Guid deudaId) =>
         await _contexto.Deudas.FirstOrDefaultAsync(d => d.Id == deudaId && d.UsuarioId == usuarioId);
 
+    public async Task<IReadOnlyList<PagoDeuda>?> ListarPagosAsync(Guid usuarioId, Guid deudaId)
+    {
+        // Primero se confirma que la deuda es del usuario: así otra persona recibe 404 y no una
+        // lista vacía que delataría que la deuda existe.
+        var esDelUsuario = await _contexto.Deudas.AsNoTracking()
+            .AnyAsync(d => d.Id == deudaId && d.UsuarioId == usuarioId);
+        if (!esDelUsuario)
+            return null;
+
+        // PagoDeuda no guarda la hora: entre pagos del mismo día se desempata por Id solo para que
+        // el orden sea siempre el mismo (no indica cuál fue primero).
+        return await _contexto.PagosDeuda.AsNoTracking()
+            .Where(p => p.DeudaId == deudaId)
+            .OrderByDescending(p => p.Fecha)
+            .ThenBy(p => p.Id)
+            .ToListAsync();
+    }
+
     public async Task AgregarAsync(Deuda deuda)
     {
         _contexto.Deudas.Add(deuda);

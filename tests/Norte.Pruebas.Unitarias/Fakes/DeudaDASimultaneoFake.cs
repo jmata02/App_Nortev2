@@ -78,4 +78,5 @@ public class DeudaDASimultaneoFake : IDeudaDA
 
     public Task<IReadOnlyList<Deuda>> ListarAsync(Guid usuarioId, bool activas) => throw new NotSupportedException();
     public Task AgregarAsync(Deuda deuda) => throw new NotSupportedException();
+    public Task<IReadOnlyList<PagoDeuda>?> ListarPagosAsync(Guid usuarioId, Guid deudaId) => throw new NotSupportedException();
 }

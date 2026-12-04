@@ -115,14 +115,21 @@ cambio en `ReporteDA.ContarDeudasActivasAsync` (módulo de Jurgen) para excluir 
   editar una recurrente con cargo pendiente → 400. Tarea en segundo plano (al reiniciar el API):
   la recurrente activa vencida el 2026-10-25 recibió 2 pagos automáticos y pasó al 2026-12-25; la
   inactiva con la misma fecha quedó sin pagos y sin cambios.
+- Historial de pagos (pedido adicional, plan aprobado por Carlos): `GET /api/deudas/{id}/pagos`
+  devuelve `PagoRespuestaDto(Id, Monto, Fecha, EsAutomatico)` del más reciente al más antiguo.
+  `DeudaDA.ListarPagosAsync` confirma con `AsNoTracking` que la deuda es del usuario (si no,
+  `null` → 404 en `DeudaFlujo.ListarPagosAsync`) y desempata por `Id` los pagos del mismo día
+  porque `PagoDeuda` no guarda la hora (el orden es estable, no cronológico dentro del día).
+  Funciona con deudas inactivas. Sin cambios al modelo. Pruebas: orden, lista vacía, deuda ajena
+  → 404, pago automático contra manual e historial de una inactiva (201 en verde).
 
 **Decisiones:** categoría solo de gasto y del catálogo existente; `GET ?activas` (activas por
 defecto); concurrencia de la edición en dos capas (versión en el Flujo y `xmin` en el DA);
 reactivar no cobra meses en pausa; una recurrente con cargo pendiente no se edita hasta que la
 tarea la renueve (decisión ante el hallazgo del `revisor`).
 
-**Desvíos del documento:** categorías en deudas, edición y desactivación amplían la propuesta del
-Avance 1 (pedido de Carlos); se avisa al grupo.
+**Desvíos del documento:** categorías en deudas, edición, desactivación, historial de pagos y
+filtros de la lista amplían la propuesta del Avance 1 (pedido de Carlos); se avisa al grupo.
 
 **Pendiente:** **requiere migración** (Jurgen): columna `CategoriaId uuid NULL` en `deudas` con
 llave foránea a `categorias` (`ON DELETE RESTRICT`) y columna `EsActiva boolean NOT NULL

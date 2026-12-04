@@ -16,6 +16,12 @@ public interface IDeudaDA
     Task AgregarAsync(Deuda deuda);
 
     /// <summary>
+    /// Pagos de la deuda, solo para leer, del más reciente al más antiguo; null si la deuda no
+    /// existe o es de otro usuario (activa o inactiva, da igual).
+    /// </summary>
+    Task<IReadOnlyList<PagoDeuda>?> ListarPagosAsync(Guid usuarioId, Guid deudaId);
+
+    /// <summary>
     /// Guarda el pago y el nuevo saldo de su deuda (obtenida con ObtenerParaModificarAsync) en una
     /// sola transacción. Si otra solicitud cambió la deuda después de leerla, lanza
     /// ConflictoException (409) y no guarda nada.

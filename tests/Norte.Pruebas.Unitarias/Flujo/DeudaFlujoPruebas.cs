@@ -421,4 +421,65 @@ public class DeudaFlujoPruebas
         Assert.Empty(deuda.Pagos);
         Assert.Empty(da.PagosGuardados);
     }
+
+    // ---------- Historial de pagos ----------
+
+    [Fact]
+    public async Task ListarPagosAsync_DelMasRecienteAlMasAntiguo()
+    {
+        var deuda = NuevaDeuda(Ana, "Préstamo", 1000m, Hoy.AddDays(20));
+        deuda.RegistrarPago(100m, Hoy.AddDays(-10));
+        deuda.RegistrarPago(200m, Hoy);
+        deuda.RegistrarPago(300m, Hoy.AddDays(-5));
+
+        var pagos = await NuevoFlujo(new DeudaDAFake(deuda)).ListarPagosAsync(Ana, deuda.Id);
+
+        Assert.Equal([200m, 300m, 100m], pagos.Select(p => p.Monto));
+        Assert.Equal([Hoy, Hoy.AddDays(-5), Hoy.AddDays(-10)], pagos.Select(p => p.Fecha));
+    }
+
+    [Fact]
+    public async Task ListarPagosAsync_SinPagos_DevuelveListaVacia()
+    {
+        var deuda = NuevaDeuda(Ana, "Préstamo", 1000m, Hoy.AddDays(20));
+
+        Assert.Empty(await NuevoFlujo(new DeudaDAFake(deuda)).ListarPagosAsync(Ana, deuda.Id));
+    }
+
+    [Fact]
+    public async Task ListarPagosAsync_DeudaDeOtroUsuario_LanzaNoEncontrado()
+    {
+        var deudaDeLuis = NuevaDeuda(Luis, "Préstamo", 1000m, Hoy.AddDays(20));
+        deudaDeLuis.RegistrarPago(100m, Hoy);
+
+        await Assert.ThrowsAsync<RecursoNoEncontradoException>(() =>
+            NuevoFlujo(new DeudaDAFake(deudaDeLuis)).ListarPagosAsync(Ana, deudaDeLuis.Id));
+    }
+
+    [Fact]
+    public async Task ListarPagosAsync_DistingueLosPagosAutomaticos()
+    {
+        // Recurrente que venció hace un mes: la renovación deja un pago automático; luego uno manual.
+        var deuda = Deuda.Crear(Ana, "Streaming", TipoDeuda.Suscripcion, 8000m, Hoy.AddMonths(-1),
+            esRecurrente: true, categoriaId: CategoriasPrueba.Servicios.Id);
+        deuda.RenovarHasta(Hoy.AddDays(-1));
+        deuda.RegistrarPago(500m, Hoy);
+
+        var pagos = await NuevoFlujo(new DeudaDAFake(deuda)).ListarPagosAsync(Ana, deuda.Id);
+
+        Assert.Equal(2, pagos.Count);
+        Assert.False(pagos[0].EsAutomatico); // el manual de hoy
+        Assert.True(pagos[1].EsAutomatico);  // el cargo automático del mes pasado
+        Assert.Equal(8000m, pagos[1].Monto);
+    }
+
+    [Fact]
+    public async Task ListarPagosAsync_DeudaInactiva_TambienMuestraSuHistorial()
+    {
+        var deuda = NuevaDeuda(Ana, "Préstamo", 1000m, Hoy.AddDays(20));
+        deuda.RegistrarPago(100m, Hoy);
+        deuda.Desactivar();
+
+        Assert.Single(await NuevoFlujo(new DeudaDAFake(deuda)).ListarPagosAsync(Ana, deuda.Id));
+    }
 }
