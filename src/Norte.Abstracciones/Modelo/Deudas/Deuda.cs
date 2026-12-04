@@ -1,23 +1,113 @@
+using Norte.Abstracciones.Modelo.Comun;
+
 namespace Norte.Abstracciones.Modelo.Deudas;
 
 /// <summary>
 /// Tarjeta, préstamo, mensualidad o suscripción. Módulo Deudas y pagos recurrentes.
-/// Responsable: Carlos. Agregar aquí el comportamiento: RegistrarPago(monto) y
-/// CalcularEstado(hoy) que devuelva AlDia / Pendiente / Atrasado.
+/// Responsable: Carlos.
+///
+/// Paradigma orientado a objetos: los setters son privados; una deuda solo nace con
+/// <see cref="Crear"/> y su saldo solo cambia con <see cref="RegistrarPago"/>, que protegen
+/// sus reglas (encapsulamiento). Así no puede existir una deuda con saldo negativo ni un pago
+/// que no quede en el historial.
 /// </summary>
 public class Deuda
 {
-    public Guid Id { get; set; }
-    public Guid UsuarioId { get; set; }
-    public string Nombre { get; set; } = string.Empty;
-    public TipoDeuda Tipo { get; set; }
-    public decimal MontoTotal { get; set; }
-    public decimal MontoPendiente { get; set; }
-    public DateOnly FechaVencimiento { get; set; }
-    public bool EsRecurrente { get; set; }
+    /// <summary>Días antes del vencimiento en que una deuda con saldo pasa a "Pendiente".</summary>
+    public const int DiasDeAviso = 7;
+
+    public Guid Id { get; private set; }
+    public Guid UsuarioId { get; private set; }
+    public string Nombre { get; private set; } = string.Empty;
+    public TipoDeuda Tipo { get; private set; }
+
+    /// <summary>Dinero siempre en decimal, nunca double/float (riesgo 3).</summary>
+    public decimal MontoTotal { get; private set; }
+    public decimal MontoPendiente { get; private set; }
+
+    /// <summary>Fecha sin hora (riesgo 4).</summary>
+    public DateOnly FechaVencimiento { get; private set; }
+    public bool EsRecurrente { get; private set; }
 
     /// <summary>Token de concurrencia optimista (columna xmin de PostgreSQL, riesgo 6).</summary>
-    public uint Version { get; set; }
+    public uint Version { get; private set; }
 
-    public List<PagoDeuda> Pagos { get; set; } = new();
+    // La lista solo se modifica desde RegistrarPago; afuera se ve de solo lectura.
+    private readonly List<PagoDeuda> _pagos = new();
+    public IReadOnlyCollection<PagoDeuda> Pagos => _pagos;
+
+    // EF Core usa este constructor para leer deudas de la base.
+    private Deuda() { }
+
+    /// <summary>Fábrica: crea una deuda nueva validando sus datos. El saldo empieza igual al total.</summary>
+    public static Deuda Crear(Guid usuarioId, string nombre, TipoDeuda tipo, decimal montoTotal,
+        DateOnly fechaVencimiento, bool esRecurrente)
+    {
+        if (usuarioId == Guid.Empty)
+            throw new ReglaNegocioException("La deuda debe pertenecer a un usuario.");
+        if (string.IsNullOrWhiteSpace(nombre))
+            throw new ReglaNegocioException("El nombre de la deuda es obligatorio.");
+        if (!Enum.IsDefined(tipo))
+            throw new ReglaNegocioException("El tipo de deuda no es válido.");
+        ValidarMonto(montoTotal, "El monto total");
+
+        return new Deuda
+        {
+            Id = Guid.NewGuid(),
+            UsuarioId = usuarioId,
+            Nombre = nombre.Trim(),
+            Tipo = tipo,
+            MontoTotal = montoTotal,
+            MontoPendiente = montoTotal,
+            FechaVencimiento = fechaVencimiento,
+            EsRecurrente = esRecurrente
+        };
+    }
+
+    /// <summary>
+    /// Abona a la deuda: descuenta el saldo y deja el pago en el historial, en una sola
+    /// operación para que nunca queden desalineados.
+    /// </summary>
+    public PagoDeuda RegistrarPago(decimal monto, DateOnly fecha, bool esAutomatico = false)
+    {
+        ValidarMonto(monto, "El monto del pago");
+        if (MontoPendiente == 0)
+            throw new ReglaNegocioException("La deuda ya está pagada.");
+        if (monto > MontoPendiente)
+            throw new ReglaNegocioException(
+                $"El pago ({monto:0.00}) supera el saldo pendiente ({MontoPendiente:0.00}).");
+
+        var pago = PagoDeuda.Crear(Id, monto, fecha, esAutomatico);
+        _pagos.Add(pago);
+        MontoPendiente -= monto;
+        return pago;
+    }
+
+    /// <summary>
+    /// Estado según el saldo y los días que faltan para el vencimiento:
+    /// sin saldo → AlDia; vencida con saldo → Atrasado; vence en <see cref="DiasDeAviso"/>
+    /// días o menos → Pendiente; más lejos → AlDia.
+    /// Recibe "hoy" en vez de leer el reloj, así el resultado se puede probar con cualquier fecha.
+    /// </summary>
+    public EstadoPago CalcularEstado(DateOnly hoy)
+    {
+        if (MontoPendiente == 0)
+            return EstadoPago.AlDia;
+        if (hoy > FechaVencimiento)
+            return EstadoPago.Atrasado;
+
+        var diasParaVencer = FechaVencimiento.DayNumber - hoy.DayNumber;
+        return diasParaVencer <= DiasDeAviso ? EstadoPago.Pendiente : EstadoPago.AlDia;
+    }
+
+    // La columna es numeric(18,2): se rechaza un monto con más de dos decimales en vez de
+    // redondearlo a escondidas (riesgo 3). Repite la idea de IReglaMontoPositivo porque una
+    // entidad no recibe dependencias inyectadas; el Flujo también valida con esa regla.
+    private static void ValidarMonto(decimal monto, string queMonto)
+    {
+        if (monto <= 0)
+            throw new ReglaNegocioException($"{queMonto} debe ser mayor que cero.");
+        if (decimal.Round(monto, 2) != monto)
+            throw new ReglaNegocioException($"{queMonto} no puede tener más de dos decimales.");
+    }
 }

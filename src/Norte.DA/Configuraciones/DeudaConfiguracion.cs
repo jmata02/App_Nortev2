@@ -17,6 +17,8 @@ public class DeudaConfiguracion : IEntityTypeConfiguration<Deuda>
         entidad.Property(d => d.Version).IsRowVersion();
         entidad.HasOne<Usuario>().WithMany().HasForeignKey(d => d.UsuarioId);
         entidad.HasMany(d => d.Pagos).WithOne().HasForeignKey(p => p.DeudaId);
+        // Pagos es de solo lectura: EF Core llena y lee la lista privada _pagos.
+        entidad.Navigation(d => d.Pagos).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }
 

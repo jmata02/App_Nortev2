@@ -34,6 +34,51 @@ se hizo, quién lo hizo, qué decisiones se tomaron y qué falta. También alime
 
 <!-- ENTRADAS -->
 
+### 2026-12-03 · Carlos (con Claude) · Deudas y pagos recurrentes · `feature/modulo-deudas`
+
+**Pedido:** darle comportamiento a `Deuda`: `RegistrarPago(monto)` y `CalcularEstado(hoy)` que
+devuelva `AlDia`, `Pendiente` o `Atrasado`.
+
+**Hecho:**
+- `Modelo/Deudas/Deuda.cs`: setters privados, fábrica `Deuda.Crear(...)` (usuario, nombre, tipo
+  válido, monto total > 0 con máximo dos decimales; el saldo empieza igual al total).
+  `RegistrarPago(monto, fecha, esAutomatico = false)` valida el monto, rechaza pagos mayores que
+  el saldo o sobre una deuda ya pagada, descuenta `MontoPendiente` y agrega el `PagoDeuda` al
+  historial. `CalcularEstado(hoy)` con la constante `DiasDeAviso = 7`. `Pagos` se expone como
+  `IReadOnlyCollection` sobre la lista privada `_pagos`.
+- `Modelo/Deudas/PagoDeuda.cs`: setters privados y fábrica `internal`, para que un pago solo
+  nazca desde `Deuda.RegistrarPago`.
+- `Norte.DA/Configuraciones/DeudaConfiguracion.cs`: la navegación `Pagos` usa acceso por campo.
+- `tests/.../Modelo/DeudaPruebas.cs`: 23 pruebas (112 en total, en verde): creación inválida,
+  pago parcial, céntimos (0.10 + 0.20), pago exacto, sobrepago sin efectos, pago sobre deuda
+  pagada, y estados en los límites (faltan 8 y 7 días, vence hoy, día siguiente, cambio de año,
+  pagada y vencida, pago parcial vencido).
+
+**Paradigma evidenciado:** orientado a objetos, en `Deuda.RegistrarPago` y
+`Deuda.CalcularEstado` (encapsulamiento: el saldo solo cambia por un método que protege sus
+reglas).
+
+**Decisiones:** regla del estado acordada con Carlos: sin saldo → al día; con saldo y
+`hoy > vencimiento` → atrasado; vence en 7 días o menos (incluye el día del vencimiento) →
+pendiente; más lejos → al día. `CalcularEstado` recibe `hoy` en lugar de leer el reloj para
+poder probarlo. Un monto con más de dos decimales se rechaza en vez de redondearlo (riesgo 3).
+
+**Desvíos del documento:** `RegistrarPago` recibe también la fecha del pago (y si es automático),
+porque `PagoDeuda` la necesita; aprobado por Carlos. No cambia el alcance.
+
+**Problemas encontrados:** no se pudo correr `dotnet ef migrations has-pending-model-changes`
+porque falta `ConnectionStrings:Norte` en user-secrets. Los cambios no tocan columnas.
+
+**Pendiente:** `IDeudaDA`, `DeudaFlujo` y `DeudasController` (crear, listar con estado,
+registrar pago en una sola transacción, 409 por `xmin`); tarea de pagos recurrentes; página web.
+No requiere migración (confirmar con Jurgen al integrar).
+- Hallazgo del `revisor` para la sesión del DA: `PagoDeuda` trae su `Id` desde `Crear` y el
+  modelo lo marca `ValueGeneratedOnAdd`; si el pago se agrega solo por la navegación, EF lo
+  tomaría como existente y daría un 409 falso. En `DeudaDA`, agregar el pago explícitamente
+  (`contexto.Set<PagoDeuda>().Add(pago)`) para no cambiar el modelo.
+- El Flujo debe validar con `IReglaMontoPositivo`, obtener "hoy" con `TimeProvider` (UTC) y
+  decidir si se aceptan pagos con fecha futura (la entidad hoy no lo restringe).
+
 ### 2026-11-27 · Jurgen (con Claude) · Pruebas de prioridad alta · `chore/pruebas-prioridad-alta`
 
 **Pedido:** agregar las pruebas de prioridad alta que sugirió el agente `pruebas` en la revisión
