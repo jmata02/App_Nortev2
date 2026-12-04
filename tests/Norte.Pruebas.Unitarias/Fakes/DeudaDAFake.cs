@@ -15,9 +15,9 @@ public class DeudaDAFake : IDeudaDA
         Deudas.AddRange(deudas);
     }
 
-    public Task<IReadOnlyList<Deuda>> ListarAsync(Guid usuarioId) =>
+    public Task<IReadOnlyList<Deuda>> ListarAsync(Guid usuarioId, bool activas) =>
         Task.FromResult<IReadOnlyList<Deuda>>(Deudas
-            .Where(d => d.UsuarioId == usuarioId)
+            .Where(d => d.UsuarioId == usuarioId && d.EsActiva == activas)
             .OrderBy(d => d.FechaVencimiento)
             .ThenBy(d => d.Nombre)
             .ToList());

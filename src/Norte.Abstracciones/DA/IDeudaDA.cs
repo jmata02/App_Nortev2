@@ -4,8 +4,8 @@ namespace Norte.Abstracciones.DA;
 
 public interface IDeudaDA
 {
-    /// <summary>Deudas del usuario, solo para leer, ordenadas por vencimiento.</summary>
-    Task<IReadOnlyList<Deuda>> ListarAsync(Guid usuarioId);
+    /// <summary>Deudas activas o inactivas del usuario, solo para leer, ordenadas por vencimiento.</summary>
+    Task<IReadOnlyList<Deuda>> ListarAsync(Guid usuarioId, bool activas);
 
     /// <summary>
     /// La deuda del usuario lista para modificarse (con seguimiento de cambios), o null si no

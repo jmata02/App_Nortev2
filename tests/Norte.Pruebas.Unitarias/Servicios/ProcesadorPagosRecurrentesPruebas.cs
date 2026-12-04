@@ -1,3 +1,4 @@
+using Norte.Abstracciones.Modelo.Deudas;
 using Norte.Pruebas.Unitarias.Fakes;
 using Norte.Servicios;
 
@@ -59,5 +60,23 @@ public class ProcesadorPagosRecurrentesPruebas
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             new ProcesadorPagosRecurrentes(da).GenerarPagosDelDiaAsync(Hoy, cancelacion.Token));
+    }
+
+    [Fact]
+    public async Task GenerarPagosDelDiaAsync_IgnoraLasDeudasInactivas()
+    {
+        var activa = Deuda.Crear(Guid.NewGuid(), "Streaming", TipoDeuda.Suscripcion, 8000m, new DateOnly(2026, 11, 20),
+            esRecurrente: true, categoriaId: CategoriasPrueba.Servicios.Id);
+        var enPausa = Deuda.Crear(Guid.NewGuid(), "Gimnasio", TipoDeuda.Suscripcion, 20000m, new DateOnly(2026, 11, 20),
+            esRecurrente: true, categoriaId: CategoriasPrueba.Servicios.Id);
+        enPausa.Desactivar();
+        var da = new PagoRecurrenteDAEnMemoriaFake(activa, enPausa);
+
+        var generados = await new ProcesadorPagosRecurrentes(da).GenerarPagosDelDiaAsync(Hoy, CancellationToken.None);
+
+        Assert.Equal(1, generados);
+        Assert.All(da.PagosGuardados, p => Assert.Equal(activa.Id, p.DeudaId));
+        Assert.Empty(enPausa.Pagos);
+        Assert.Equal(new DateOnly(2026, 11, 20), enPausa.FechaVencimiento);
     }
 }

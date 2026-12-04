@@ -62,12 +62,30 @@ cambio en `ReporteDA.ContarDeudasActivasAsync` (módulo de Jurgen) para excluir 
   otro usuario → 404, total menor que lo pagado, categoría de ingreso) y edición contra pago
   simultáneo con `Task.WhenAll` en `DeudaConcurrenciaPruebas` (`DeudaDASimultaneoFake` ganó
   `GuardarCambiosAsync`).
+- Desactivar y reactivar: `Deuda.EsActiva` (setter privado) con `Desactivar()` y `Reactivar(hoy)`.
+  Una inactiva no admite pagos ni edición (400, `ValidarQueEsteActiva`) y `RenovarHasta` no le
+  genera cargos. `Reactivar` de una recurrente vencida avanza el vencimiento mes a mes hasta hoy o
+  después **sin** llamar a `RegistrarPago` (no cobra los meses en pausa) y repone el saldo; una no
+  recurrente queda como estaba. `POST /api/deudas/{id}/desactivar` y `/reactivar` con
+  `VersionSolicitudDto` (409 si la versión no coincide); `GET /api/deudas?activas=false` lista las
+  inactivas (por defecto, activas); `DeudaRespuestaDto.EsActiva`. `PagoRecurrenteDA` filtra
+  `EsActiva` en `ListarPorRenovarAsync` y `RenovarAsync`. `DeudaConfiguracion`:
+  `HasDefaultValue(true).HasSentinel(true)` para que EF sí envíe `false`.
+- Con permiso de Carlos (módulo de Jurgen): `ReporteDA.ContarDeudasActivasAsync` excluye las
+  inactivas (`&& d.EsActiva`). No tiene prueba unitaria porque `ReporteDA` solo se prueba contra la
+  base.
+- Pruebas: 10 de la entidad (incluye reactivar tras 4 meses sin pagos automáticos y vencimiento
+  que cae hoy), 6 del Flujo (pago a inactiva, 409 por versión, otra persona → 404, filtro
+  activas/inactivas) y `GenerarPagosDelDiaAsync_IgnoraLasDeudasInactivas` con el nuevo
+  `PagoRecurrenteDAEnMemoriaFake`, que lista a propósito también las inactivas para demostrar que
+  la entidad sola no les cobra. Total: 194 pruebas en verde.
 
 **Desvíos del documento:** categorías en deudas, edición y desactivación amplían la propuesta del
 Avance 1 (pedido de Carlos); se avisa al grupo.
 
 **Pendiente:** **requiere migración** (Jurgen): columna `CategoriaId uuid NULL` en `deudas` con
-llave foránea a `categorias` (`ON DELETE RESTRICT`). Hasta entonces el API no puede leer deudas
+llave foránea a `categorias` (`ON DELETE RESTRICT`) y columna `EsActiva boolean NOT NULL
+DEFAULT true`. Hasta entonces el API no puede leer deudas
 contra PostgreSQL.
 
 #### Primera parte: pagos recurrentes, prueba del 409 y web

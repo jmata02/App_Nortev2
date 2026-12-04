@@ -21,6 +21,10 @@ public class DeudaConfiguracion : IEntityTypeConfiguration<Deuda>
         // categoría que usan deudas (requiere migración).
         entidad.HasOne<Categoria>().WithMany().HasForeignKey(d => d.CategoriaId)
             .IsRequired(false).OnDelete(DeleteBehavior.Restrict);
+        // Requiere migración: DEFAULT true para que las deudas existentes no queden desactivadas.
+        // HasSentinel(true): EF omite el valor solo cuando es true (la base pone true) y sí envía
+        // false; sin esto, un false se confundiría con "sin valor" y la base pondría true.
+        entidad.Property(d => d.EsActiva).HasDefaultValue(true).HasSentinel(true);
         entidad.HasMany(d => d.Pagos).WithOne().HasForeignKey(p => p.DeudaId);
         // Pagos es de solo lectura: EF Core llena y lee la lista privada _pagos.
         entidad.Navigation(d => d.Pagos).UsePropertyAccessMode(PropertyAccessMode.Field);

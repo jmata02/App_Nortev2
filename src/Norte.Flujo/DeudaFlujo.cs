@@ -47,10 +47,10 @@ public class DeudaFlujo : IDeudaFlujo
         return ADto(deuda, hoy, categoria.Nombre);
     }
 
-    public async Task<IReadOnlyList<DeudaRespuestaDto>> ListarAsync(Guid usuarioId)
+    public async Task<IReadOnlyList<DeudaRespuestaDto>> ListarAsync(Guid usuarioId, bool activas)
     {
         var hoy = Hoy();
-        var deudas = await _deudaDA.ListarAsync(usuarioId);
+        var deudas = await _deudaDA.ListarAsync(usuarioId, activas);
         // Un solo viaje al catálogo para poner el nombre de la categoría a todas las deudas.
         var categorias = (await _categoriaDA.ListarAsync(null)).ToDictionary(c => c.Id, c => c.Nombre);
         return deudas
@@ -94,6 +94,26 @@ public class DeudaFlujo : IDeudaFlujo
         return ADto(deuda, hoy, categoria.Nombre);
     }
 
+    public Task<DeudaRespuestaDto> DesactivarAsync(Guid usuarioId, Guid deudaId, VersionSolicitudDto solicitud) =>
+        CambiarActivacionAsync(usuarioId, deudaId, solicitud.Version, (deuda, _) => deuda.Desactivar());
+
+    public Task<DeudaRespuestaDto> ReactivarAsync(Guid usuarioId, Guid deudaId, VersionSolicitudDto solicitud) =>
+        CambiarActivacionAsync(usuarioId, deudaId, solicitud.Version, (deuda, hoy) => deuda.Reactivar(hoy));
+
+    // Desactivar y reactivar siguen los mismos pasos; solo cambia el método de la entidad.
+    private async Task<DeudaRespuestaDto> CambiarActivacionAsync(Guid usuarioId, Guid deudaId, uint? version,
+        Action<Deuda, DateOnly> cambio)
+    {
+        var deuda = await _deudaDA.ObtenerParaModificarAsync(usuarioId, deudaId)
+            ?? throw new RecursoNoEncontradoException("la deuda", deudaId);
+        ValidarVersion(deuda, version);
+
+        var hoy = Hoy();
+        cambio(deuda, hoy);
+        await _deudaDA.GuardarCambiosAsync(deuda);
+        return ADto(deuda, hoy, await NombreCategoriaAsync(deuda.CategoriaId));
+    }
+
     // Concurrencia optimista, primera capa: la versión que la web vio al abrir el formulario debe
     // ser la actual. La segunda capa es el xmin en el DA, para lo que llegue entre leer y guardar.
     private static void ValidarVersion(Deuda deuda, uint? versionVista)
@@ -129,5 +149,5 @@ public class DeudaFlujo : IDeudaFlujo
     private static DeudaRespuestaDto ADto(Deuda deuda, DateOnly hoy, string? categoriaNombre) =>
         new(deuda.Id, deuda.Nombre, deuda.Tipo, deuda.MontoTotal, deuda.MontoPendiente,
             deuda.PorcentajePagado(), deuda.FechaVencimiento, deuda.EsRecurrente, deuda.CalcularEstado(hoy),
-            deuda.CategoriaId, categoriaNombre, deuda.Version);
+            deuda.CategoriaId, categoriaNombre, deuda.EsActiva, deuda.Version);
 }

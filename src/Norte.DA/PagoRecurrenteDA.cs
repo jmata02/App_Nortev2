@@ -22,7 +22,7 @@ public class PagoRecurrenteDA : IPagoRecurrenteDA
     {
         await using var contexto = await _fabricaContextos.CreateDbContextAsync(cancelacion);
         return await contexto.Deudas.AsNoTracking()
-            .Where(d => d.EsRecurrente && d.FechaVencimiento <= hoy)
+            .Where(d => d.EsActiva && d.EsRecurrente && d.FechaVencimiento <= hoy)
             .Select(d => d.Id)
             .ToListAsync(cancelacion);
     }
@@ -33,9 +33,9 @@ public class PagoRecurrenteDA : IPagoRecurrenteDA
 
         // Con seguimiento: EF guarda el xmin leído para comparar al guardar.
         var deuda = await contexto.Deudas.FirstOrDefaultAsync(
-            d => d.Id == deudaId && d.EsRecurrente && d.FechaVencimiento <= hoy, cancelacion);
+            d => d.Id == deudaId && d.EsActiva && d.EsRecurrente && d.FechaVencimiento <= hoy, cancelacion);
         if (deuda is null)
-            return 0; // otro ciclo o el usuario ya la dejó al día
+            return 0; // otro ciclo, el usuario ya la dejó al día o la desactivó
 
         var pagos = deuda.RenovarHasta(hoy);
         // Los pagos se agregan explícitamente (traen su Id desde la entidad, ver DeudaDA).

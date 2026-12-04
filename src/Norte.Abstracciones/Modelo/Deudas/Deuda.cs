@@ -35,6 +35,12 @@ public class Deuda
     /// </summary>
     public Guid? CategoriaId { get; private set; }
 
+    /// <summary>
+    /// Una deuda inactiva no se borra: conserva su historial, pero no admite pagos ni edición y
+    /// la tarea de pagos recurrentes no la renueva. Cambia solo con Desactivar y Reactivar.
+    /// </summary>
+    public bool EsActiva { get; private set; }
+
     /// <summary>Token de concurrencia optimista (columna xmin de PostgreSQL, riesgo 6).</summary>
     public uint Version { get; private set; }
 
@@ -63,7 +69,8 @@ public class Deuda
             MontoPendiente = montoTotal,
             FechaVencimiento = fechaVencimiento,
             EsRecurrente = esRecurrente,
-            CategoriaId = categoriaId
+            CategoriaId = categoriaId,
+            EsActiva = true
         };
     }
 
@@ -74,6 +81,7 @@ public class Deuda
     public void Editar(string nombre, TipoDeuda tipo, Guid categoriaId, decimal montoTotal,
         DateOnly fechaVencimiento, bool esRecurrente, DateOnly hoy)
     {
+        ValidarQueEsteActiva("editarla");
         ValidarDatos(nombre, tipo, categoriaId, montoTotal);
 
         // Igual que al crear: una recurrente vencida generaría cargos automáticos atrasados.
@@ -101,6 +109,7 @@ public class Deuda
     /// </summary>
     public PagoDeuda RegistrarPago(decimal monto, DateOnly fecha, bool esAutomatico = false)
     {
+        ValidarQueEsteActiva("registrar pagos");
         ValidarMonto(monto, "El monto del pago");
         if (MontoPendiente == 0)
             throw new ReglaNegocioException("La deuda ya está pagada.");
@@ -143,6 +152,10 @@ public class Deuda
             throw new ReglaNegocioException("Solo una deuda recurrente se renueva.");
 
         var generados = new List<PagoDeuda>();
+        // Una deuda en pausa no genera cargos (el DA tampoco la lista; esto es la segunda barrera).
+        if (!EsActiva)
+            return generados;
+
         while (FechaVencimiento <= hoy)
         {
             // Si el usuario ya pagó el período a mano, no se genera un pago doble.
@@ -156,9 +169,44 @@ public class Deuda
         return generados;
     }
 
+    /// <summary>Pausa la deuda sin borrar nada: deja de admitir pagos, edición y cargos automáticos.</summary>
+    public void Desactivar()
+    {
+        if (!EsActiva)
+            throw new ReglaNegocioException("La deuda ya está desactivada.");
+        EsActiva = false;
+    }
+
+    /// <summary>
+    /// Vuelve a activar la deuda. Una no recurrente queda tal como estaba. Una recurrente con el
+    /// vencimiento pasado NO cobra los meses en pausa: el vencimiento avanza mes a mes hasta hoy
+    /// o después y, si avanzó, el período nuevo empieza con el saldo igual al total. Si el nuevo
+    /// vencimiento es hoy, la tarea en segundo plano registra el cargo en su próximo ciclo.
+    /// </summary>
+    public void Reactivar(DateOnly hoy)
+    {
+        if (EsActiva)
+            throw new ReglaNegocioException("La deuda ya está activa.");
+        EsActiva = true;
+
+        if (!EsRecurrente || FechaVencimiento >= hoy)
+            return;
+
+        // A diferencia de RenovarHasta, aquí no se llama a RegistrarPago: no hay cargos en pausa.
+        while (FechaVencimiento < hoy)
+            FechaVencimiento = FechaVencimiento.AddMonths(1);
+        MontoPendiente = MontoTotal;
+    }
+
     /// <summary>Qué parte del total ya se pagó, de 0 a 100, con dos decimales.</summary>
     public decimal PorcentajePagado() =>
         decimal.Round((MontoTotal - MontoPendiente) / MontoTotal * 100m, 2, MidpointRounding.AwayFromZero);
+
+    private void ValidarQueEsteActiva(string paraQue)
+    {
+        if (!EsActiva)
+            throw new ReglaNegocioException($"La deuda está desactivada: reactívela para {paraQue}.");
+    }
 
     // Reglas comunes a Crear y Editar.
     private static void ValidarDatos(string nombre, TipoDeuda tipo, Guid categoriaId, decimal montoTotal)

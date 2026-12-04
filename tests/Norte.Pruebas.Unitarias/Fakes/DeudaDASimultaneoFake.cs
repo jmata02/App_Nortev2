@@ -76,6 +76,6 @@ public class DeudaDASimultaneoFake : IDeudaDA
         return Task.CompletedTask;
     }
 
-    public Task<IReadOnlyList<Deuda>> ListarAsync(Guid usuarioId) => throw new NotSupportedException();
+    public Task<IReadOnlyList<Deuda>> ListarAsync(Guid usuarioId, bool activas) => throw new NotSupportedException();
     public Task AgregarAsync(Deuda deuda) => throw new NotSupportedException();
 }

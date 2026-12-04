@@ -31,11 +31,14 @@ public class DeudasController : ControllerBase, IDeudasController
     public async Task<IActionResult> CrearAsync([FromBody] DeudaSolicitudDto solicitud) =>
         StatusCode(StatusCodes.Status201Created, await _deudaFlujo.CrearAsync(_usuarioActual.ObtenerId(), solicitud));
 
-    /// <summary>Deudas del usuario con su estado (al día, pendiente o atrasado).</summary>
+    /// <summary>
+    /// Deudas del usuario con su estado (al día, pendiente o atrasado). Por defecto las activas;
+    /// con activas=false, las desactivadas.
+    /// </summary>
     [HttpGet]
     [ProducesResponseType<IReadOnlyList<DeudaRespuestaDto>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> ListarAsync() =>
-        Ok(await _deudaFlujo.ListarAsync(_usuarioActual.ObtenerId()));
+    public async Task<IActionResult> ListarAsync([FromQuery] bool activas = true) =>
+        Ok(await _deudaFlujo.ListarAsync(_usuarioActual.ObtenerId(), activas));
 
     /// <summary>Abona a una deuda y devuelve la deuda con el saldo actualizado.</summary>
     [HttpPost("{id:guid}/pagos")]
@@ -58,4 +61,25 @@ public class DeudasController : ControllerBase, IDeudasController
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> EditarAsync([FromRoute] Guid id, [FromBody] DeudaEdicionDto solicitud) =>
         Ok(await _deudaFlujo.EditarAsync(_usuarioActual.ObtenerId(), id, solicitud));
+
+    /// <summary>Pausa la deuda sin borrar su historial. Debe enviar la Version que recibió.</summary>
+    [HttpPost("{id:guid}/desactivar")]
+    [ProducesResponseType<DeudaRespuestaDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> DesactivarAsync([FromRoute] Guid id, [FromBody] VersionSolicitudDto solicitud) =>
+        Ok(await _deudaFlujo.DesactivarAsync(_usuarioActual.ObtenerId(), id, solicitud));
+
+    /// <summary>
+    /// Reactiva la deuda. Una recurrente vencida avanza al próximo vencimiento (hoy o después)
+    /// sin cobrar los meses en pausa.
+    /// </summary>
+    [HttpPost("{id:guid}/reactivar")]
+    [ProducesResponseType<DeudaRespuestaDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ReactivarAsync([FromRoute] Guid id, [FromBody] VersionSolicitudDto solicitud) =>
+        Ok(await _deudaFlujo.ReactivarAsync(_usuarioActual.ObtenerId(), id, solicitud));
 }

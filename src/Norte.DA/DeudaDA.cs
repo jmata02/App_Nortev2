@@ -19,9 +19,9 @@ public class DeudaDA : IDeudaDA
         _contexto = contexto;
     }
 
-    public async Task<IReadOnlyList<Deuda>> ListarAsync(Guid usuarioId) =>
+    public async Task<IReadOnlyList<Deuda>> ListarAsync(Guid usuarioId, bool activas) =>
         await _contexto.Deudas.AsNoTracking()
-            .Where(d => d.UsuarioId == usuarioId)
+            .Where(d => d.UsuarioId == usuarioId && d.EsActiva == activas)
             .OrderBy(d => d.FechaVencimiento)
             .ThenBy(d => d.Nombre)
             .ToListAsync();

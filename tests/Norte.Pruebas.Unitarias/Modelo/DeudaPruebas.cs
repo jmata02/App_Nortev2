@@ -348,4 +348,121 @@ public class DeudaPruebas
         Assert.Throws<ReglaNegocioException>(() =>
             NuevaDeuda().Editar("Tarjeta", TipoDeuda.TarjetaCredito, Guid.Empty, 100m, Vencimiento, false, HoyEdicion));
     }
+
+    // ---------- Desactivar y reactivar ----------
+
+    [Fact]
+    public void Desactivar_DeudaActiva_QuedaInactivaConSuHistorial()
+    {
+        var deuda = NuevaDeuda(100m);
+        deuda.RegistrarPago(40m, HoyEdicion);
+
+        deuda.Desactivar();
+
+        Assert.False(deuda.EsActiva);
+        Assert.Single(deuda.Pagos);
+        Assert.Equal(60m, deuda.MontoPendiente);
+    }
+
+    [Fact]
+    public void Desactivar_YaInactiva_LanzaReglaNegocio()
+    {
+        var deuda = NuevaDeuda();
+        deuda.Desactivar();
+
+        Assert.Throws<ReglaNegocioException>(() => deuda.Desactivar());
+    }
+
+    [Fact]
+    public void RegistrarPago_DeudaInactiva_LanzaReglaNegocio()
+    {
+        var deuda = NuevaDeuda(100m);
+        deuda.Desactivar();
+
+        Assert.Throws<ReglaNegocioException>(() => deuda.RegistrarPago(10m, HoyEdicion));
+        Assert.Empty(deuda.Pagos);
+    }
+
+    [Fact]
+    public void Editar_DeudaInactiva_LanzaReglaNegocio()
+    {
+        var deuda = NuevaDeuda();
+        deuda.Desactivar();
+
+        Assert.Throws<ReglaNegocioException>(() =>
+            deuda.Editar("Otra", TipoDeuda.Otro, CategoriasPrueba.Servicios.Id, 100m, Vencimiento, false, HoyEdicion));
+    }
+
+    [Fact]
+    public void RenovarHasta_DeudaInactiva_NoGeneraPagos()
+    {
+        var deuda = NuevaRecurrente(50m, vence: new DateOnly(2026, 9, 10));
+        deuda.Desactivar();
+
+        Assert.Empty(deuda.RenovarHasta(HoyEdicion));
+        Assert.Equal(new DateOnly(2026, 9, 10), deuda.FechaVencimiento);
+    }
+
+    [Fact]
+    public void Reactivar_RecurrenteConVariosMesesEnPausa_NoCobraYAvanzaAlProximoVencimiento()
+    {
+        // Vencía el 10 de agosto; se reactiva el 4 de diciembre: agosto a noviembre no se cobran.
+        var deuda = NuevaRecurrente(50m, vence: new DateOnly(2026, 8, 10));
+        deuda.RegistrarPago(20m, new DateOnly(2026, 8, 1));
+        deuda.Desactivar();
+
+        deuda.Reactivar(HoyEdicion);
+
+        Assert.True(deuda.EsActiva);
+        Assert.Equal(new DateOnly(2026, 12, 10), deuda.FechaVencimiento);
+        Assert.Equal(50m, deuda.MontoPendiente); // período nuevo con el saldo completo
+        Assert.Single(deuda.Pagos);              // solo el pago manual de antes de la pausa
+        Assert.DoesNotContain(deuda.Pagos, p => p.EsAutomatico);
+    }
+
+    [Fact]
+    public void Reactivar_RecurrenteQueVenceHoy_QuedaParaElCargoDeHoy()
+    {
+        var deuda = NuevaRecurrente(50m, vence: new DateOnly(2026, 11, 4));
+        deuda.Desactivar();
+
+        deuda.Reactivar(HoyEdicion);
+
+        Assert.Equal(HoyEdicion, deuda.FechaVencimiento); // la tarea la cobra en su próximo ciclo
+        Assert.Equal(50m, deuda.MontoPendiente);
+    }
+
+    [Fact]
+    public void Reactivar_RecurrenteSinVencer_QuedaIgual()
+    {
+        var deuda = NuevaRecurrente(50m, vence: new DateOnly(2026, 12, 20));
+        deuda.RegistrarPago(20m, HoyEdicion);
+        deuda.Desactivar();
+
+        deuda.Reactivar(HoyEdicion);
+
+        Assert.Equal(new DateOnly(2026, 12, 20), deuda.FechaVencimiento);
+        Assert.Equal(30m, deuda.MontoPendiente);
+    }
+
+    [Fact]
+    public void Reactivar_NoRecurrenteVencida_QuedaTalComoEstaba()
+    {
+        var deuda = Deuda.Crear(UsuarioId, "Préstamo", TipoDeuda.Prestamo, 100m, new DateOnly(2026, 8, 10),
+            esRecurrente: false, categoriaId: CategoriasPrueba.Servicios.Id);
+        deuda.RegistrarPago(25m, new DateOnly(2026, 8, 1));
+        deuda.Desactivar();
+
+        deuda.Reactivar(HoyEdicion);
+
+        Assert.True(deuda.EsActiva);
+        Assert.Equal(new DateOnly(2026, 8, 10), deuda.FechaVencimiento);
+        Assert.Equal(75m, deuda.MontoPendiente);
+    }
+
+    [Fact]
+    public void Reactivar_YaActiva_LanzaReglaNegocio()
+    {
+        Assert.Throws<ReglaNegocioException>(() => NuevaDeuda().Reactivar(HoyEdicion));
+    }
 }

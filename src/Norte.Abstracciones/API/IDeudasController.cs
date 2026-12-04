@@ -6,7 +6,9 @@ namespace Norte.Abstracciones.API;
 public interface IDeudasController
 {
     Task<IActionResult> CrearAsync(DeudaSolicitudDto solicitud);
-    Task<IActionResult> ListarAsync();
+    Task<IActionResult> ListarAsync(bool activas);
     Task<IActionResult> RegistrarPagoAsync(Guid id, PagoSolicitudDto solicitud);
     Task<IActionResult> EditarAsync(Guid id, DeudaEdicionDto solicitud);
+    Task<IActionResult> DesactivarAsync(Guid id, VersionSolicitudDto solicitud);
+    Task<IActionResult> ReactivarAsync(Guid id, VersionSolicitudDto solicitud);
 }

@@ -104,7 +104,7 @@ public class DeudaFlujoPruebas
             NuevaDeuda(Ana, "Préstamo", 162500m, Hoy.AddDays(-2)),
             NuevaDeuda(Ana, "Alquiler", 220000m, Hoy.AddDays(5)));
 
-        var lista = await NuevoFlujo(da).ListarAsync(Ana);
+        var lista = await NuevoFlujo(da).ListarAsync(Ana, activas: true);
 
         Assert.Equal(new[] { "Préstamo", "Alquiler", "Gimnasio" }, lista.Select(d => d.Nombre));
         Assert.Equal(
@@ -115,7 +115,7 @@ public class DeudaFlujoPruebas
     [Fact]
     public async Task ListarAsync_SinDeudas_DevuelveListaVacia()
     {
-        Assert.Empty(await NuevoFlujo(new DeudaDAFake()).ListarAsync(Ana));
+        Assert.Empty(await NuevoFlujo(new DeudaDAFake()).ListarAsync(Ana, activas: true));
     }
 
     // ---------- Registrar pago ----------
@@ -271,7 +271,7 @@ public class DeudaFlujoPruebas
     {
         var da = new DeudaDAFake(NuevaDeuda(Ana, "Préstamo", 1000m, Hoy.AddDays(20)));
 
-        var lista = await NuevoFlujo(da).ListarAsync(Ana);
+        var lista = await NuevoFlujo(da).ListarAsync(Ana, activas: true);
 
         Assert.Equal("Servicios", Assert.Single(lista).CategoriaNombre);
     }
@@ -340,5 +340,85 @@ public class DeudaFlujoPruebas
 
         await Assert.ThrowsAsync<ReglaNegocioException>(() =>
             NuevoFlujo(new DeudaDAFake(deuda)).EditarAsync(Ana, deuda.Id, solicitud));
+    }
+
+    // ---------- Desactivar y reactivar ----------
+
+    [Fact]
+    public async Task DesactivarAsync_ConLaVersionVista_LaGuardaInactiva()
+    {
+        var deuda = NuevaDeuda(Ana, "Préstamo", 1000m, Hoy.AddDays(20));
+        var da = new DeudaDAFake(deuda);
+
+        var respuesta = await NuevoFlujo(da).DesactivarAsync(Ana, deuda.Id, new VersionSolicitudDto(deuda.Version));
+
+        Assert.False(respuesta.EsActiva);
+        Assert.Single(da.CambiosGuardados);
+    }
+
+    [Fact]
+    public async Task DesactivarAsync_VersionDistinta_LanzaConflictoYSigueActiva()
+    {
+        var deuda = NuevaDeuda(Ana, "Préstamo", 1000m, Hoy.AddDays(20));
+        var da = new DeudaDAFake(deuda);
+
+        await Assert.ThrowsAsync<ConflictoException>(() =>
+            NuevoFlujo(da).DesactivarAsync(Ana, deuda.Id, new VersionSolicitudDto(deuda.Version + 1)));
+        Assert.True(deuda.EsActiva);
+        Assert.Empty(da.CambiosGuardados);
+    }
+
+    [Fact]
+    public async Task DesactivarAsync_DeudaDeOtroUsuario_LanzaNoEncontrado()
+    {
+        var deudaDeLuis = NuevaDeuda(Luis, "Préstamo", 1000m, Hoy.AddDays(20));
+
+        await Assert.ThrowsAsync<RecursoNoEncontradoException>(() =>
+            NuevoFlujo(new DeudaDAFake(deudaDeLuis)).DesactivarAsync(Ana, deudaDeLuis.Id, new VersionSolicitudDto(0)));
+        Assert.True(deudaDeLuis.EsActiva);
+    }
+
+    [Fact]
+    public async Task RegistrarPagoAsync_DeudaInactiva_LanzaReglaNegocio()
+    {
+        var deuda = NuevaDeuda(Ana, "Préstamo", 1000m, Hoy.AddDays(20));
+        deuda.Desactivar();
+        var da = new DeudaDAFake(deuda);
+
+        await Assert.ThrowsAsync<ReglaNegocioException>(() =>
+            NuevoFlujo(da).RegistrarPagoAsync(Ana, deuda.Id, new PagoSolicitudDto(100m, null)));
+        Assert.Empty(da.PagosGuardados);
+    }
+
+    [Fact]
+    public async Task ListarAsync_SeparaActivasEInactivas()
+    {
+        var activa = NuevaDeuda(Ana, "Tarjeta", 1000m, Hoy.AddDays(20));
+        var inactiva = NuevaDeuda(Ana, "Gimnasio", 500m, Hoy.AddDays(20));
+        inactiva.Desactivar();
+        var flujo = NuevoFlujo(new DeudaDAFake(activa, inactiva));
+
+        Assert.Equal("Tarjeta", Assert.Single(await flujo.ListarAsync(Ana, activas: true)).Nombre);
+        var lista = await flujo.ListarAsync(Ana, activas: false);
+        Assert.Equal("Gimnasio", Assert.Single(lista).Nombre);
+        Assert.False(lista[0].EsActiva);
+    }
+
+    [Fact]
+    public async Task ReactivarAsync_RecurrenteEnPausaVariosMeses_NoGeneraPagos()
+    {
+        // Recurrente creada en agosto (con "hoy" de agosto) y desactivada antes de vencer.
+        var deuda = Deuda.Crear(Ana, "Streaming", TipoDeuda.Suscripcion, 8000m, new DateOnly(2026, 8, 10),
+            esRecurrente: true, categoriaId: CategoriasPrueba.Servicios.Id);
+        deuda.Desactivar();
+        var da = new DeudaDAFake(deuda);
+
+        var respuesta = await NuevoFlujo(da).ReactivarAsync(Ana, deuda.Id, new VersionSolicitudDto(deuda.Version));
+
+        Assert.True(respuesta.EsActiva);
+        Assert.Equal(new DateOnly(2026, 12, 10), respuesta.FechaVencimiento);
+        Assert.Equal(8000m, respuesta.MontoPendiente);
+        Assert.Empty(deuda.Pagos);
+        Assert.Empty(da.PagosGuardados);
     }
 }

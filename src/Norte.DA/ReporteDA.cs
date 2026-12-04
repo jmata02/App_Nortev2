@@ -38,7 +38,7 @@ public class ReporteDA : IReporteDA
     {
         await using var contexto = await _fabricaContextos.CreateDbContextAsync();
         return await contexto.Deudas.AsNoTracking()
-            .CountAsync(d => d.UsuarioId == usuarioId && d.MontoPendiente > 0);
+            .CountAsync(d => d.UsuarioId == usuarioId && d.EsActiva && d.MontoPendiente > 0);
     }
 
     public async Task<int> ContarMetasEnCursoAsync(Guid usuarioId, DateOnly hoy)

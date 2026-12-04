@@ -13,4 +13,5 @@ public record DeudaRespuestaDto(
     EstadoPago Estado,
     Guid? CategoriaId,
     string? CategoriaNombre, // null = "Sin categoría"
+    bool EsActiva,
     uint Version);           // se devuelve al editar para detectar cambios (409)
