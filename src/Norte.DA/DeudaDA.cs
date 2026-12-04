@@ -34,7 +34,7 @@ public class DeudaDA : IDeudaDA
     {
         // Primero se confirma que la deuda es del usuario: así otra persona recibe 404 y no una
         // lista vacía que delataría que la deuda existe.
-        var esDelUsuario = await _contexto.Deudas.AsNoTracking()
+        var esDelUsuario = await _contexto.Deudas
             .AnyAsync(d => d.Id == deudaId && d.UsuarioId == usuarioId);
         if (!esDelUsuario)
             return null;

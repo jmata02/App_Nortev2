@@ -59,16 +59,22 @@ export default function DeudasPagina() {
   const [filtros, setFiltros] = useState(FILTROS_VACIOS)
   const [categorias, setCategorias] = useState([])
 
-  // Categorías de gasto para el filtro (si fallan, el filtro solo ofrece "Sin categoría").
+  // Categorías de gasto para el filtro. Si la consulta falla, se usan las que traen las deudas
+  // cargadas (cada una ya trae categoriaId y categoriaNombre), así el filtro sigue sirviendo.
   useEffect(() => {
     let vigente = true
     listarCategorias('Gasto')
       .then((lista) => vigente && setCategorias(lista))
-      .catch(() => {})
+      .catch(() => vigente && setCategorias(null))
     return () => {
       vigente = false
     }
   }, [])
+  const opcionesCategoria = useMemo(() => {
+    if (categorias) return categorias
+    const vistas = new Map(deudas.filter((d) => d.categoriaId).map((d) => [d.categoriaId, d.categoriaNombre]))
+    return [...vistas].map(([id, nombre]) => ({ id, nombre }))
+  }, [categorias, deudas])
 
   const deudasVisibles = useMemo(() => deudas.filter((d) => cumpleFiltros(d, filtros)), [deudas, filtros])
   const hayFiltros = Object.values(filtros).some(Boolean)
@@ -120,6 +126,7 @@ export default function DeudasPagina() {
   const manejarCambioFiltro = (activas) => {
     setAccion(null)
     setAviso(null)
+    setHistoriales(new Set()) // la otra lista empieza con los historiales cerrados
     if (activas !== verActivas) setCargando(true) // se muestra "Cargando…" mientras llega la otra lista
     setVerActivas(activas)
   }
@@ -208,7 +215,7 @@ export default function DeudasPagina() {
           <label htmlFor="filtro-categoria">Categoría</label>
           <select id="filtro-categoria" name="categoria" value={filtros.categoria} onChange={manejarCambioFiltroLista}>
             <option value="">Todas</option>
-            {categorias.map(({ id, nombre }) => (
+            {opcionesCategoria.map(({ id, nombre }) => (
               <option key={id} value={id}>
                 {nombre}
               </option>
@@ -318,7 +325,7 @@ export default function DeudasPagina() {
                   className="filtro"
                   type="button"
                   aria-expanded={historiales.has(deuda.id)}
-                  aria-controls={`historial-${deuda.id}`}
+                  aria-controls={historiales.has(deuda.id) ? `historial-${deuda.id}` : undefined}
                   onClick={() => manejarClicHistorial(deuda.id)}
                 >
                   {historiales.has(deuda.id) ? 'Ocultar historial' : 'Ver historial'}

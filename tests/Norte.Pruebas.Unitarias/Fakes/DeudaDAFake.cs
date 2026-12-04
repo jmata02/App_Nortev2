@@ -25,8 +25,9 @@ public class DeudaDAFake : IDeudaDA
     public Task<Deuda?> ObtenerParaModificarAsync(Guid usuarioId, Guid deudaId) =>
         Task.FromResult(Deudas.FirstOrDefault(d => d.Id == deudaId && d.UsuarioId == usuarioId));
 
-    // Igual que el DA real: null si la deuda no es del usuario; si no, sus pagos del más reciente
-    // al más antiguo (desempate por Id).
+    // Como el DA real: null si la deuda no es del usuario; si no, sus pagos del más reciente al más
+    // antiguo. El desempate por Id de los pagos del mismo día puede diferir del de PostgreSQL
+    // (ordenan los uuid distinto); ninguna prueba depende de ese orden.
     public Task<IReadOnlyList<PagoDeuda>?> ListarPagosAsync(Guid usuarioId, Guid deudaId) =>
         Task.FromResult<IReadOnlyList<PagoDeuda>?>(
             Deudas.FirstOrDefault(d => d.Id == deudaId && d.UsuarioId == usuarioId)?.Pagos

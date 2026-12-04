@@ -6,8 +6,8 @@ import { formatearFecha } from './fechas.js'
 /**
  * Historial de pagos de una deuda, del más reciente al más antiguo. Cada pago dice con texto si fue
  * "Automático" (lo registró la tarea de recurrentes) o "Manual", no solo con color.
- * La página lo monta con key={deuda.version}: cuando un pago cambia la deuda, se vuelve a montar y
- * pide la lista otra vez.
+ * La página lo monta con key={deuda.version}: cada vez que la deuda cambia (un pago, y también una
+ * edición o reactivación) se vuelve a montar y pide la lista otra vez.
  * Props: id (para aria-controls), deudaId.
  */
 export default function HistorialPagos({ id, deudaId }) {
@@ -25,16 +25,23 @@ export default function HistorialPagos({ id, deudaId }) {
   }, [deudaId])
 
   return (
-    <div id={id} className="historial" aria-live="polite" aria-busy={pagos === null && !error}>
+    <div id={id} className="historial" aria-busy={pagos === null && !error}>
       <p className="historial__titulo">Historial de pagos</p>
-      {error && (
+      {error ? (
         <p className="mensaje-error" role="alert">
           No se pudo cargar el historial: {error}
         </p>
+      ) : (
+        // Resumen corto para lectores de pantalla: se anuncia esto, no la lista completa.
+        <p className="deudas__vacio" role="status">
+          {pagos === null
+            ? 'Cargando pagos…'
+            : pagos.length === 0
+              ? 'Esta deuda todavía no tiene pagos.'
+              : `${pagos.length} ${pagos.length === 1 ? 'pago' : 'pagos'}, del más reciente al más antiguo.`}
+        </p>
       )}
-      {!error && pagos === null && <p className="deudas__vacio">Cargando pagos…</p>}
-      {pagos?.length === 0 && <p className="deudas__vacio">Esta deuda todavía no tiene pagos.</p>}
-      {pagos?.length > 0 && (
+      {!error && pagos?.length > 0 && (
         <ul className="historial__lista">
           {pagos.map((pago) => (
             <li key={pago.id} className="historial__pago">

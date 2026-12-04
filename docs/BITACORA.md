@@ -137,6 +137,22 @@ cambio en `ReporteDA.ContarDeudasActivasAsync` (módulo de Jurgen) para excluir 
   recargar tras pagar, editar o desactivar. Rejilla `auto-fit` (una columna en celular), solo
   tokens. En la vista Inactivas el filtro de estado usa el estado del API aunque la tarjeta diga
   "Inactiva" (opción aprobada en el plan).
+- Prueba del historial y los filtros contra PostgreSQL (otra vez con columnas temporales, quitadas
+  al terminar) y en el navegador: historial en orden, pagos automáticos de la tarea marcados
+  "Automático", deuda de otro usuario o inexistente → 404, sin token → 401, historial de una
+  inactiva visible; con el historial abierto, un pago de ₡25 apareció solo en la lista; filtros
+  tipo + "Sin categoría", edición con confirmación ("Categoría: Sin categoría → Suscripciones", foco
+  en Cancelar) y los filtros se mantuvieron tras guardar; categoría sin coincidencias muestra
+  "Ninguna deuda coincide…" y se mantuvo al pasar a Inactivas; vista de celular correcta. Al
+  quitar y volver a poner las columnas, la recurrente "Gimnasio" volvió a quedar activa (DEFAULT
+  true) y la tarea le registró 2 cargos: efecto de la prueba, no del código.
+- Revisión (`revisor`) del historial y los filtros, aplicada: si falla `listarCategorias`, el
+  filtro usa las categorías de las deudas cargadas en vez de quedar vacío en silencio;
+  `HistorialPagos` sin `aria-live` en el contenedor, con un resumen corto `role="status"` ("3 pagos…")
+  y el error aparte; al cambiar entre Activas/Inactivas se cierran los historiales;
+  `aria-controls` solo cuando el historial está abierto; comentarios corregidos (`key={deuda.version}`
+  recarga ante cualquier cambio de la deuda; el desempate del fake puede diferir del de
+  PostgreSQL). 201 pruebas en verde; lint y build web sin errores.
 
 **Decisiones:** categoría solo de gasto y del catálogo existente; `GET ?activas` (activas por
 defecto); concurrencia de la edición en dos capas (versión en el Flujo y `xmin` en el DA);
