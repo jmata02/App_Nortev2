@@ -79,6 +79,16 @@ cambio en `ReporteDA.ContarDeudasActivasAsync` (módulo de Jurgen) para excluir 
   activas/inactivas) y `GenerarPagosDelDiaAsync_IgnoraLasDeudasInactivas` con el nuevo
   `PagoRecurrenteDAEnMemoriaFake`, que lista a propósito también las inactivas para demostrar que
   la entidad sola no les cobra. Total: 194 pruebas en verde.
+- Web: `deudasApi.js` con `listarDeudas(activas)`, `actualizarDeuda`, `desactivarDeuda` y
+  `reactivarDeuda` (envían `version`). `FormularioDeuda` sirve para crear y editar: selector de
+  categoría con `listarCategorias('Gasto')`; al editar, `cambiosEntre` arma la lista "campo: antes →
+  después" y solo el clic en Confirmar llama al API (sin cambios no se envía nada). Nuevo
+  `Confirmacion.jsx` para editar, desactivar y reactivar (la de reactivar explica que no se cobran
+  los meses en pausa y que, si el nuevo vencimiento es hoy, el cargo llega en menos de una hora).
+  `DeudasPagina`: filtros Activas/Inactivas, categoría o "Sin categoría" en cada tarjeta, tarjeta
+  inactiva con borde punteado y chip "Inactiva"; ante un error (409 incluido) cierra la acción,
+  recarga y muestra el mensaje del API; `publicarCambio` tras editar, desactivar y reactivar.
+  Lint (0 advertencias) y build en Docker sin errores.
 
 **Desvíos del documento:** categorías en deudas, edición y desactivación amplían la propuesta del
 Avance 1 (pedido de Carlos); se avisa al grupo.
