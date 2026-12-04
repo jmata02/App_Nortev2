@@ -172,6 +172,12 @@ quitar el "Recargue" de los mensajes de 409.
   error; ahora dicen que el cambio no se guardó y que revise los datos actuales. El fragmento de
   `GuardarPagoAsync` en `docs/EVIDENCIA_PARADIGMAS.md` se actualizó igual. El mensaje genérico de
   `ExcepcionesFiltro` (compartido) no se tocó.
+- `/evidencia-paradigma Concurrente`: en `docs/EVIDENCIA_PARADIGMAS.md`, la fila de la tabla
+  suma `GuardarCambiosAsync` y `DeudaFlujo.ValidarVersion`; la sección agrega un cuarto fragmento
+  (versión en el Flujo + `xmin` en el DA al editar), el porqué de las dos capas (la edición dura
+  minutos; bloquear la fila frenaría pagos y cargos), los resultados contra PostgreSQL y el
+  navegador, y una segunda pregunta probable ("¿para qué comparar la `Version` si ya está
+  `xmin`?"). Los cuatro fragmentos se verificaron línea por línea contra el código actual.
 
 **Paradigma evidenciado:**
 - Orientado a objetos: `Deuda.Editar`, `Desactivar`, `Reactivar`, `ValidarQueEsteActiva` y

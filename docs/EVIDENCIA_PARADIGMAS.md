@@ -9,7 +9,7 @@ conforme avanza; esta tabla pasa casi tal cual al documento final.
 |-----------|-------------|--------|------------------------|---------------|
 | Orientado a objetos | Jessica | Movimientos, Metas | | |
 | Funcional | Jurgen | Dashboard y reportes | `Norte.Reglas/ReglaResumenFinanciero.cs` → `CalcularTotales`, `CalcularGastoPorCategoria`, `CalcularTendencia` (`Where`, `GroupBy`, `Select`, `Aggregate`) | Los reportes son transformaciones de una colección de movimientos en resúmenes: con funciones puras salen siempre igual, no alteran los datos y se prueban sin base de datos |
-| Concurrente | Carlos | Deudas y pagos recurrentes | `Norte.Servicios/GeneradorPagosRecurrentesTarea.cs` → `ExecuteAsync` (`BackgroundService` + `PeriodicTimer`); `Norte.Servicios/ProcesadorPagosRecurrentes.cs` → `GenerarPagosDelDiaAsync` (`Task.WhenAll` + `SemaphoreSlim`); `Norte.DA/PagoRecurrenteDA.cs` (`IDbContextFactory`, un contexto por tarea); `Norte.DA/DeudaDA.cs` → `GuardarPagoAsync` (concurrencia optimista con `xmin` → 409) | Los pagos recurrentes deben generarse solos, sin que nadie haga una solicitud, y sin frenar al API; las deudas son independientes, así que se renuevan a la vez; y dos pagos simultáneos a la misma deuda no pueden pisarse el saldo |
+| Concurrente | Carlos | Deudas y pagos recurrentes | `Norte.Servicios/GeneradorPagosRecurrentesTarea.cs` → `ExecuteAsync` (`BackgroundService` + `PeriodicTimer`); `Norte.Servicios/ProcesadorPagosRecurrentes.cs` → `GenerarPagosDelDiaAsync` (`Task.WhenAll` + `SemaphoreSlim`); `Norte.DA/PagoRecurrenteDA.cs` (`IDbContextFactory`, un contexto por tarea); `Norte.DA/DeudaDA.cs` → `GuardarPagoAsync` y `GuardarCambiosAsync` (concurrencia optimista con `xmin` → 409); `Norte.Flujo/DeudaFlujo.cs` → `ValidarVersion` (versión que vio la web → 409) | Los pagos recurrentes deben generarse solos, sin que nadie haga una solicitud, y sin frenar al API; las deudas son independientes, así que se renuevan a la vez; y dos cambios simultáneos a la misma deuda (dos pagos, o una edición y un pago) no pueden pisarse |
 | Orientado a eventos | Jessica | Movimientos, Metas (web) | | |
 | Reactivo | Mauricio | Presupuestos (web) | | |
 
@@ -157,6 +157,29 @@ catch (DbUpdateConcurrencyException)
 }
 ```
 
+```csharp
+// DeudaFlujo.cs → ValidarVersion (primera capa): la versión que vio la web debe ser la actual.
+private static void ValidarVersion(Deuda deuda, uint? versionVista)
+{
+    if (versionVista != deuda.Version)
+        throw new ConflictoException(
+            "La deuda cambió mientras tenía el formulario abierto (llegó un pago o el cargo " +
+            "automático). Su cambio no se guardó: revise los datos actuales e intente de nuevo.");
+}
+
+// DeudaDA.cs → GuardarCambiosAsync (segunda capa): xmin, para lo que entre antes de guardar.
+try
+{
+    await _contexto.SaveChangesAsync();
+}
+catch (DbUpdateConcurrencyException)
+{
+    throw new ConflictoException(
+        "La deuda cambió mientras se guardaba (llegó un pago o el cargo automático). " +
+        "Su cambio no se guardó: revise los datos actuales e intente de nuevo.");
+}
+```
+
 - **Por qué este paradigma y no otro:**
   - Los pagos recurrentes dependen del **paso del tiempo**, no de una acción del usuario: ni un
     controller (que solo responde a solicitudes) ni un evento de la web pueden dispararlos. Un
@@ -169,6 +192,10 @@ catch (DbUpdateConcurrencyException)
   - Para los pagos simultáneos se eligió concurrencia **optimista** y no bloqueos: los choques son
     raros, así que no se bloquea a nadie por adelantado; PostgreSQL detecta el choque con `xmin`
     y el segundo pago recibe 409 con un mensaje claro en vez de corromper el saldo.
+  - La edición puede durar minutos (el usuario tiene el formulario abierto), así que no basta con
+    `xmin` al guardar: la `Version` viaja a la web y vuelve, y el Flujo la compara antes de tocar
+    la deuda. Bloquear la fila mientras el formulario está abierto sería peor: frenaría los pagos y
+    el cargo automático.
 - **Cómo se comprobó:**
   - `tests/.../Servicios/ProcesadorPagosRecurrentesPruebas.cs`: con un fake que no deja terminar
     ninguna renovación hasta que todas empezaron, prueba que van en paralelo y que nunca pasan de 8.
@@ -177,8 +204,13 @@ catch (DbUpdateConcurrencyException)
   - `tests/.../Flujo/DeudaConcurrenciaPruebas.cs` →
     `EditarAsync_EdicionYPagoSimultaneos_UnoSeGuardaYElOtroTerminaEnConflicto`: edición y pago
     lanzados a la vez con `Task.WhenAll`; solo uno se guarda y el otro recibe 409. La edición con
-    una `Version` vieja también da 409 (`DeudaFlujoPruebas`). Estas dos todavía no se probaron
-    contra PostgreSQL: esperan la migración de `CategoriaId` y `EsActiva`.
+    una `Version` vieja también da 409 (`DeudaFlujoPruebas`).
+  - Contra PostgreSQL (con las columnas `CategoriaId` y `EsActiva` agregadas solo en la base local,
+    porque la migración la genera Jurgen): un PUT con versión vieja da 409; la `version` que
+    devuelve un PUT sirve para un segundo PUT sin recargar; en 5 rondas de edición y pago lanzados
+    a la vez, 4 terminaron con un 409 y en todas el saldo cuadró con la suma de pagos. En el
+    navegador, confirmar una edición después de un pago hecho desde otra pestaña mostró el aviso
+    del 409 y recargó la lista sin guardar la edición.
   - Contra PostgreSQL en Docker: 10 pagos simultáneos de ₡10 a una deuda de ₡1000 → 2 respuestas
     201 y 8 respuestas 409, 2 pagos guardados y saldo ₡980 (nada perdido ni contado dos veces). Al
     arrancar el API, una suscripción vencida desde octubre generó sola sus 3 pagos automáticos, y un
@@ -196,6 +228,12 @@ catch (DbUpdateConcurrencyException)
   actual, el API responde 409; y si algo entra entre la lectura y el guardado, lo detecta `xmin`."
 - "Lo probamos con pruebas que lanzan los pagos a la vez con `Task.WhenAll` y también contra la
   base real con diez pagos simultáneos."
+
+**Otra pregunta probable:** *Si ya está `xmin`, ¿para qué comparar la `Version` en el Flujo?*
+Porque `xmin` solo protege el instante entre leer y guardar dentro de la misma solicitud. Al
+editar, la web leyó la deuda minutos antes; sin comparar la versión que vio, el PUT leería la
+deuda nueva (con el pago ya descontado) y la guardaría con los datos viejos del formulario sin
+que nadie lo notara.
 
 **Pregunta probable:** *¿Por qué cada tarea crea su propio `DbContext` en vez de usar el del API?*
 Porque un `DbContext` no es seguro para usarse desde dos tareas al mismo tiempo: EF Core lanza un
