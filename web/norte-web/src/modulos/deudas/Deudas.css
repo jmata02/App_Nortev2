@@ -115,3 +115,45 @@
 .deudas__vacio {
   color: var(--color-texto-suave);
 }
+
+/* Historial de pagos dentro de la tarjeta. */
+.historial {
+  display: grid;
+  gap: var(--espacio-2);
+  padding-top: var(--espacio-3);
+  border-top: 1px solid var(--color-borde);
+}
+
+.historial__titulo {
+  font-weight: 700;
+  color: var(--color-texto);
+}
+
+.historial__lista {
+  display: grid;
+  gap: var(--espacio-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Fecha, monto y origen en una fila; en pantallas angostas el origen baja de línea. */
+.historial__pago {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--espacio-1) var(--espacio-2);
+  font-size: 0.9rem;
+  color: var(--color-texto-suave);
+}
+
+.historial__origen {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--color-texto-suave);
+}
+
+.historial__origen--automatico {
+  color: var(--color-violeta);
+}

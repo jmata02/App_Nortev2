@@ -122,6 +122,12 @@ cambio en `ReporteDA.ContarDeudasActivasAsync` (módulo de Jurgen) para excluir 
   porque `PagoDeuda` no guarda la hora (el orden es estable, no cronológico dentro del día).
   Funciona con deudas inactivas. Sin cambios al modelo. Pruebas: orden, lista vacía, deuda ajena
   → 404, pago automático contra manual e historial de una inactiva (201 en verde).
+- Historial en la web: `listarPagos` en `deudasApi.js`; `HistorialPagos.jsx` con estados de
+  cargando, error, "sin pagos" y la lista, con el origen escrito ("Automático" / "Manual").
+  Botón "Ver historial" / "Ocultar historial" en cada tarjeta (también inactivas), con
+  `aria-expanded` y `aria-controls`; los abiertos se guardan en un `Set` aparte de la acción
+  abierta, y el componente se monta con `key={deuda.version}`, así que se recarga solo cuando un
+  pago cambia la deuda.
 
 **Decisiones:** categoría solo de gasto y del catálogo existente; `GET ?activas` (activas por
 defecto); concurrencia de la edición en dos capas (versión en el Flujo y `xmin` en el DA);

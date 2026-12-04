@@ -30,6 +30,12 @@ export const reactivarDeuda = (deudaId, version) =>
   solicitar(`/api/deudas/${deudaId}/reactivar`, { metodo: 'POST', cuerpo: { version } })
 
 /**
+ * Historial de la deuda (activa o inactiva): PagoRespuestaDto[] { id, monto, fecha ('AAAA-MM-DD'),
+ * esAutomatico }, del más reciente al más antiguo. 404 si la deuda no es del usuario.
+ */
+export const listarPagos = (deudaId) => solicitar(`/api/deudas/${deudaId}/pagos`)
+
+/**
  * PagoSolicitudDto: { monto, fecha? } (sin fecha, el API usa hoy). Devuelve la deuda con el
  * saldo ya actualizado. Si otro pago llegó al mismo tiempo, el API responde 409.
  */

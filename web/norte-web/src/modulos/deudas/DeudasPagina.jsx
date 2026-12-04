@@ -8,6 +8,7 @@ import Confirmacion from './Confirmacion.jsx'
 import { formatearFecha } from './fechas.js'
 import FormularioDeuda from './FormularioDeuda.jsx'
 import FormularioPago from './FormularioPago.jsx'
+import HistorialPagos from './HistorialPagos.jsx'
 import { nombreTipo } from './tiposDeuda.js'
 import './Deudas.css'
 
@@ -37,6 +38,9 @@ export default function DeudasPagina() {
   const [creando, setCreando] = useState(false)
   // Lo que está abierto en una tarjeta: { id, tipo: 'pago' | 'editar' | 'desactivar' | 'reactivar' }.
   const [accion, setAccion] = useState(null)
+  // Historiales abiertos (ids). Van aparte de `accion` para que el historial siga visible mientras
+  // se registra un pago y se actualice cuando el pago se guarda.
+  const [historiales, setHistoriales] = useState(() => new Set())
 
   // Carga (y recarga cuando cambia `version` o el filtro).
   useEffect(() => {
@@ -62,6 +66,15 @@ export default function DeudasPagina() {
     setAviso(null)
     setAccion((actual) => (actual?.id === deudaId && actual.tipo === tipo ? null : { id: deudaId, tipo }))
   }
+
+  // Paradigma orientado a eventos: el clic en "Ver historial" abre o cierra la lista de esa deuda.
+  const manejarClicHistorial = (deudaId) =>
+    setHistoriales((actuales) => {
+      const nuevos = new Set(actuales)
+      if (nuevos.has(deudaId)) nuevos.delete(deudaId)
+      else nuevos.add(deudaId)
+      return nuevos
+    })
 
   const manejarCambioFiltro = (activas) => {
     setAccion(null)
@@ -214,12 +227,25 @@ export default function DeudasPagina() {
                 <button
                   className="filtro"
                   type="button"
+                  aria-expanded={historiales.has(deuda.id)}
+                  aria-controls={`historial-${deuda.id}`}
+                  onClick={() => manejarClicHistorial(deuda.id)}
+                >
+                  {historiales.has(deuda.id) ? 'Ocultar historial' : 'Ver historial'}
+                </button>
+                <button
+                  className="filtro"
+                  type="button"
                   aria-expanded={estaAbierta(deuda.id, deuda.esActiva ? 'desactivar' : 'reactivar')}
                   onClick={() => manejarClicAccion(deuda.id, deuda.esActiva ? 'desactivar' : 'reactivar')}
                 >
                   {deuda.esActiva ? 'Desactivar' : 'Reactivar'}
                 </button>
               </div>
+
+              {historiales.has(deuda.id) && (
+                <HistorialPagos key={deuda.version} id={`historial-${deuda.id}`} deudaId={deuda.id} />
+              )}
 
               {deuda.esActiva && tieneSaldo && estaAbierta(deuda.id, 'pago') && (
                 <FormularioPago
