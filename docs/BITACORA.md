@@ -141,14 +141,18 @@ estaba en el pedido, está dentro de la propuesta ("Registrar tarjetas, préstam
 
 **Problemas encontrados:** en el script de verificación, un nombre con tilde enviado por `curl` desde
 Git Bash llegó con otra codificación y el API respondió 400; se repitió sin tilde. No es un problema
-del API.
+del API. En `/verificar-integracion` (listo con observaciones) salió que los commits de la rama
+tenían como autor "Zick": se configuró `user.name` = "Carlos Huete Carballo" en el repositorio y
+se reescribió el autor de los commits locales (aún sin push) con `git rebase --exec "git commit
+--amend --no-edit --reset-author"`.
 
 **Pendiente:** decidir con el grupo qué es "hoy" para el usuario: el API usa la fecha UTC y la web
 la local, así que en Costa Rica después de las 6 p. m. una recurrente que vence "hoy" pasa la
 validación de la web y el API la rechaza, y lo que vence hoy puede verse "Atrasado" unas horas
 antes (señalado por el `revisor`); acordar con Mauricio un suscriptor reactivo siempre montado;
 mostrar en la web qué pagos fueron automáticos (el DTO aún no trae el historial de
-pagos); commit de esta sesión y de la de concurrencia (aún sin commit). No requiere migración.
+pagos); push de `feature/modulo-deudas` y PR hacia `dev` (revisar que la base sea `dev`);
+entrada en `CHANGELOG.md` al cerrar el PR. No requiere migración.
 
 ### 2026-12-03 · Carlos (con Claude) · Deudas y pagos recurrentes · `feature/modulo-deudas`
 
