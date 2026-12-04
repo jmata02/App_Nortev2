@@ -100,6 +100,10 @@ public class Deuda
         return diasParaVencer <= DiasDeAviso ? EstadoPago.Pendiente : EstadoPago.AlDia;
     }
 
+    /// <summary>Qué parte del total ya se pagó, de 0 a 100, con dos decimales.</summary>
+    public decimal PorcentajePagado() =>
+        decimal.Round((MontoTotal - MontoPendiente) / MontoTotal * 100m, 2, MidpointRounding.AwayFromZero);
+
     // La columna es numeric(18,2): se rechaza un monto con más de dos decimales en vez de
     // redondearlo a escondidas (riesgo 3). Repite la idea de IReglaMontoPositivo porque una
     // entidad no recibe dependencias inyectadas; el Flujo también valida con esa regla.

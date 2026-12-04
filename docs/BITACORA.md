@@ -37,7 +37,8 @@ se hizo, quién lo hizo, qué decisiones se tomaron y qué falta. También alime
 ### 2026-12-03 · Carlos (con Claude) · Deudas y pagos recurrentes · `feature/modulo-deudas`
 
 **Pedido:** darle comportamiento a `Deuda`: `RegistrarPago(monto)` y `CalcularEstado(hoy)` que
-devuelva `AlDia`, `Pendiente` o `Atrasado`.
+devuelva `AlDia`, `Pendiente` o `Atrasado`. Después: `IDeudaDA`, `DeudaFlujo` y
+`DeudasController` (crear, listar con estado, registrar pago en una sola transacción).
 
 **Hecho:**
 - `Modelo/Deudas/Deuda.cs`: setters privados, fábrica `Deuda.Crear(...)` (usuario, nombre, tipo
@@ -53,15 +54,34 @@ devuelva `AlDia`, `Pendiente` o `Atrasado`.
   pago parcial, céntimos (0.10 + 0.20), pago exacto, sobrepago sin efectos, pago sobre deuda
   pagada, y estados en los límites (faltan 8 y 7 días, vence hoy, día siguiente, cambio de año,
   pagada y vencida, pago parcial vencido).
+- `Deuda.PorcentajePagado()`: avance de 0 a 100 con dos decimales (AwayFromZero).
+- DTOs en `Modelo/Deudas/`: `DeudaSolicitudDto` y `PagoSolicitudDto` (DataAnnotations) y
+  `DeudaRespuestaDto` (con `Estado` y `PorcentajePagado` ya calculados).
+- `IDeudaDA` / `Norte.DA/DeudaDA.cs`: `ListarAsync` (AsNoTracking, por usuario, ordenado por
+  vencimiento), `ObtenerParaPagarAsync` (con seguimiento, para que EF compare el `xmin`),
+  `AgregarAsync` y `GuardarPagoAsync`, que abre una transacción explícita, agrega el pago
+  explícitamente y guarda el pago y el saldo juntos.
+- `IDeudaFlujo` / `Norte.Flujo/DeudaFlujo.cs`: valida montos con `IReglaMontoPositivo`, toma
+  "hoy" de `TimeProvider` en UTC, usa hoy si el pago no trae fecha y rechaza fechas futuras.
+- `IDeudasController` / `DeudasController` (`[Authorize]`): `POST /api/deudas` (201),
+  `GET /api/deudas` (200), `POST /api/deudas/{id}/pagos` (201 con la deuda actualizada; 400,
+  404 o 409). Registro en `ModuloDeudas.cs`.
+- Pruebas: `Fakes/DeudaDAFake`, `Flujo/DeudaFlujoPruebas` (crear, listar filtrado y ordenado con
+  estados, pago parcial y total, fecha pasada, futura y por omisión, deuda de otro usuario o
+  inexistente, sobrepago, montos inválidos, "hoy" en UTC con la noche de Costa Rica) y casos de
+  `PorcentajePagado`. 136 pruebas en total, en verde.
 
 **Paradigma evidenciado:** orientado a objetos, en `Deuda.RegistrarPago` y
 `Deuda.CalcularEstado` (encapsulamiento: el saldo solo cambia por un método que protege sus
-reglas).
+reglas). Concurrente en `DeudaDA.GuardarPagoAsync`: E/S async, transacción explícita y
+concurrencia optimista por `xmin` (un segundo pago simultáneo recibe 409).
 
 **Decisiones:** regla del estado acordada con Carlos: sin saldo → al día; con saldo y
 `hoy > vencimiento` → atrasado; vence en 7 días o menos (incluye el día del vencimiento) →
 pendiente; más lejos → al día. `CalcularEstado` recibe `hoy` en lugar de leer el reloj para
 poder probarlo. Un monto con más de dos decimales se rechaza en vez de redondearlo (riesgo 3).
+Contrato del API acordado con Carlos (riesgo 8). Un pago con fecha futura responde 400 (decisión
+de Carlos). El pago responde 201 con la deuda actualizada para que la web no recalcule nada.
 
 **Desvíos del documento:** `RegistrarPago` recibe también la fecha del pago (y si es automático),
 porque `PagoDeuda` la necesita; aprobado por Carlos. No cambia el alcance.
@@ -69,15 +89,17 @@ porque `PagoDeuda` la necesita; aprobado por Carlos. No cambia el alcance.
 **Problemas encontrados:** no se pudo correr `dotnet ef migrations has-pending-model-changes`
 porque falta `ConnectionStrings:Norte` en user-secrets. Los cambios no tocan columnas.
 
-**Pendiente:** `IDeudaDA`, `DeudaFlujo` y `DeudasController` (crear, listar con estado,
-registrar pago en una sola transacción, 409 por `xmin`); tarea de pagos recurrentes; página web.
-No requiere migración (confirmar con Jurgen al integrar).
-- Hallazgo del `revisor` para la sesión del DA: `PagoDeuda` trae su `Id` desde `Crear` y el
-  modelo lo marca `ValueGeneratedOnAdd`; si el pago se agrega solo por la navegación, EF lo
-  tomaría como existente y daría un 409 falso. En `DeudaDA`, agregar el pago explícitamente
-  (`contexto.Set<PagoDeuda>().Add(pago)`) para no cambiar el modelo.
-- El Flujo debe validar con `IReglaMontoPositivo`, obtener "hoy" con `TimeProvider` (UTC) y
-  decidir si se aceptan pagos con fecha futura (la entidad hoy no lo restringe).
+También impidió probar el API contra PostgreSQL: la transacción y el 409 por `xmin` solo están
+cubiertos por compilación y revisión, no ejecutados contra la base.
+
+**Pendiente:** probar en Swagger con la base (configurar user-secrets); prueba de solicitudes
+simultáneas con `Task.WhenAll` que verifique el 409; `GeneradorPagosRecurrentesTarea` y
+`ProcesadorPagosRecurrentes`; página web con `deudasApi.js`. No requiere migración (confirmar
+con Jurgen al integrar).
+- Hallazgo del `revisor` para Jurgen: la línea `_contexto.PagosDeuda.Add(pago)` de
+  `DeudaDA.GuardarPagoAsync` es la que evita un 409 falso en cada pago. Para no depender de ella,
+  conviene `Property(p => p.Id).ValueGeneratedNever()` en `PagoDeudaConfiguracion`; eso cambia el
+  snapshot, así que requiere migración y queda a decisión de Jurgen.
 
 ### 2026-11-27 · Jurgen (con Claude) · Pruebas de prioridad alta · `chore/pruebas-prioridad-alta`
 

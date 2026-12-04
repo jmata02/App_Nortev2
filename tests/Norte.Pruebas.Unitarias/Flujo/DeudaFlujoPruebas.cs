@@ -1,0 +1,198 @@
+using Norte.Abstracciones.Modelo.Comun;
+using Norte.Abstracciones.Modelo.Deudas;
+using Norte.Flujo;
+using Norte.Pruebas.Unitarias.Fakes;
+using Norte.Reglas;
+
+namespace Norte.Pruebas.Unitarias.Flujo;
+
+public class DeudaFlujoPruebas
+{
+    private static readonly Guid Ana = Guid.NewGuid();
+    private static readonly Guid Luis = Guid.NewGuid();
+
+    // "Hoy" en todas las pruebas: 3 de diciembre de 2026.
+    private static readonly DateOnly Hoy = new(2026, 12, 3);
+
+    private static DeudaFlujo NuevoFlujo(DeudaDAFake da) =>
+        new(da, new ReglaMontoPositivo(), new RelojFijo(2026, 12, 3));
+
+    private static Deuda NuevaDeuda(Guid usuarioId, string nombre, decimal total, DateOnly vence) =>
+        Deuda.Crear(usuarioId, nombre, TipoDeuda.Prestamo, total, vence, esRecurrente: false);
+
+    private static DeudaSolicitudDto Solicitud(decimal? monto = 300000m) =>
+        new("Tarjeta Visa", TipoDeuda.TarjetaCredito, monto, new DateOnly(2026, 12, 28), true);
+
+    // ---------- Crear ----------
+
+    [Fact]
+    public async Task CrearAsync_DatosValidos_GuardaYDevuelveElEstado()
+    {
+        var da = new DeudaDAFake();
+
+        var respuesta = await NuevoFlujo(da).CrearAsync(Ana, Solicitud());
+
+        var guardada = Assert.Single(da.Deudas);
+        Assert.Equal(Ana, guardada.UsuarioId);
+        Assert.Equal(guardada.Id, respuesta.Id);
+        Assert.Equal(300000m, respuesta.MontoPendiente);
+        Assert.Equal(0m, respuesta.PorcentajePagado);
+        Assert.Equal(EstadoPago.AlDia, respuesta.Estado); // vence en 25 días
+        Assert.True(respuesta.EsRecurrente);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-10)]
+    [InlineData(1.005)]
+    public async Task CrearAsync_MontoInvalido_LanzaReglaNegocioYNoGuarda(decimal monto)
+    {
+        var da = new DeudaDAFake();
+
+        await Assert.ThrowsAsync<ReglaNegocioException>(() => NuevoFlujo(da).CrearAsync(Ana, Solicitud(monto)));
+        Assert.Empty(da.Deudas);
+    }
+
+    [Fact]
+    public async Task CrearAsync_SinMonto_LanzaReglaNegocio()
+    {
+        await Assert.ThrowsAsync<ReglaNegocioException>(() =>
+            NuevoFlujo(new DeudaDAFake()).CrearAsync(Ana, Solicitud(monto: null)));
+    }
+
+    // ---------- Listar ----------
+
+    [Fact]
+    public async Task ListarAsync_SoloDelUsuarioOrdenadasYConEstadoDeHoy()
+    {
+        var da = new DeudaDAFake(
+            NuevaDeuda(Ana, "Gimnasio", 18500m, Hoy.AddDays(20)),
+            NuevaDeuda(Luis, "De Luis", 1000m, Hoy),
+            NuevaDeuda(Ana, "Préstamo", 162500m, Hoy.AddDays(-2)),
+            NuevaDeuda(Ana, "Alquiler", 220000m, Hoy.AddDays(5)));
+
+        var lista = await NuevoFlujo(da).ListarAsync(Ana);
+
+        Assert.Equal(new[] { "Préstamo", "Alquiler", "Gimnasio" }, lista.Select(d => d.Nombre));
+        Assert.Equal(
+            new[] { EstadoPago.Atrasado, EstadoPago.Pendiente, EstadoPago.AlDia },
+            lista.Select(d => d.Estado));
+    }
+
+    [Fact]
+    public async Task ListarAsync_SinDeudas_DevuelveListaVacia()
+    {
+        Assert.Empty(await NuevoFlujo(new DeudaDAFake()).ListarAsync(Ana));
+    }
+
+    // ---------- Registrar pago ----------
+
+    [Fact]
+    public async Task RegistrarPagoAsync_Parcial_GuardaElPagoYDevuelveElSaldoNuevo()
+    {
+        var deuda = NuevaDeuda(Ana, "Préstamo", 162500m, Hoy.AddDays(-2));
+        var da = new DeudaDAFake(deuda);
+
+        var respuesta = await NuevoFlujo(da).RegistrarPagoAsync(Ana, deuda.Id, new PagoSolicitudDto(97500m, null));
+
+        Assert.Equal(65000m, respuesta.MontoPendiente);
+        Assert.Equal(60m, respuesta.PorcentajePagado);
+        Assert.Equal(EstadoPago.Atrasado, respuesta.Estado); // vencida y todavía con saldo
+        var pago = Assert.Single(da.PagosGuardados);
+        Assert.Equal(Hoy, pago.Fecha); // sin fecha se usa la de hoy
+        Assert.Equal(deuda.Id, pago.DeudaId);
+    }
+
+    [Fact]
+    public async Task RegistrarPagoAsync_SaldoCompleto_QuedaAlDia()
+    {
+        var deuda = NuevaDeuda(Ana, "Préstamo", 1000m, Hoy.AddDays(-2));
+        var da = new DeudaDAFake(deuda);
+
+        var respuesta = await NuevoFlujo(da).RegistrarPagoAsync(Ana, deuda.Id, new PagoSolicitudDto(1000m, Hoy));
+
+        Assert.Equal(0m, respuesta.MontoPendiente);
+        Assert.Equal(100m, respuesta.PorcentajePagado);
+        Assert.Equal(EstadoPago.AlDia, respuesta.Estado);
+    }
+
+    [Fact]
+    public async Task RegistrarPagoAsync_FechaPasada_SeRespeta()
+    {
+        var deuda = NuevaDeuda(Ana, "Préstamo", 1000m, Hoy);
+        var da = new DeudaDAFake(deuda);
+        var ayer = Hoy.AddDays(-1);
+
+        await NuevoFlujo(da).RegistrarPagoAsync(Ana, deuda.Id, new PagoSolicitudDto(10m, ayer));
+
+        Assert.Equal(ayer, Assert.Single(da.PagosGuardados).Fecha);
+    }
+
+    [Fact]
+    public async Task RegistrarPagoAsync_FechaFutura_LanzaReglaNegocioYNoGuarda()
+    {
+        var deuda = NuevaDeuda(Ana, "Préstamo", 1000m, Hoy);
+        var da = new DeudaDAFake(deuda);
+
+        await Assert.ThrowsAsync<ReglaNegocioException>(() =>
+            NuevoFlujo(da).RegistrarPagoAsync(Ana, deuda.Id, new PagoSolicitudDto(10m, Hoy.AddDays(1))));
+        Assert.Empty(da.PagosGuardados);
+        Assert.Equal(1000m, deuda.MontoPendiente);
+    }
+
+    [Fact]
+    public async Task RegistrarPagoAsync_DeudaDeOtroUsuario_LanzaNoEncontrado()
+    {
+        var deudaDeLuis = NuevaDeuda(Luis, "De Luis", 1000m, Hoy);
+        var da = new DeudaDAFake(deudaDeLuis);
+
+        await Assert.ThrowsAsync<RecursoNoEncontradoException>(() =>
+            NuevoFlujo(da).RegistrarPagoAsync(Ana, deudaDeLuis.Id, new PagoSolicitudDto(10m, null)));
+        Assert.Equal(1000m, deudaDeLuis.MontoPendiente);
+    }
+
+    [Fact]
+    public async Task RegistrarPagoAsync_DeudaInexistente_LanzaNoEncontrado()
+    {
+        await Assert.ThrowsAsync<RecursoNoEncontradoException>(() =>
+            NuevoFlujo(new DeudaDAFake()).RegistrarPagoAsync(Ana, Guid.NewGuid(), new PagoSolicitudDto(10m, null)));
+    }
+
+    [Fact]
+    public async Task RegistrarPagoAsync_MayorQueElSaldo_LanzaReglaNegocioYNoGuarda()
+    {
+        var deuda = NuevaDeuda(Ana, "Préstamo", 1000m, Hoy);
+        var da = new DeudaDAFake(deuda);
+
+        await Assert.ThrowsAsync<ReglaNegocioException>(() =>
+            NuevoFlujo(da).RegistrarPagoAsync(Ana, deuda.Id, new PagoSolicitudDto(1000.01m, null)));
+        Assert.Empty(da.PagosGuardados);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(5.555)]
+    public async Task RegistrarPagoAsync_MontoInvalido_LanzaReglaNegocio(decimal monto)
+    {
+        var deuda = NuevaDeuda(Ana, "Préstamo", 1000m, Hoy);
+
+        await Assert.ThrowsAsync<ReglaNegocioException>(() =>
+            NuevoFlujo(new DeudaDAFake(deuda)).RegistrarPagoAsync(Ana, deuda.Id, new PagoSolicitudDto(monto, null)));
+    }
+
+    [Fact]
+    public async Task RegistrarPagoAsync_HoyEsEnUtc_NoSegunLaHoraLocal()
+    {
+        // 2 de dic. a las 21:00 en Costa Rica (-06:00) ya es 3 de dic. en UTC: un pago con
+        // fecha 3 de dic. no es "futuro".
+        var reloj = new RelojFijo(new DateTimeOffset(2026, 12, 2, 21, 0, 0, TimeSpan.FromHours(-6)));
+        var deuda = NuevaDeuda(Ana, "Préstamo", 1000m, Hoy);
+        var da = new DeudaDAFake(deuda);
+        var flujo = new DeudaFlujo(da, new ReglaMontoPositivo(), reloj);
+
+        await flujo.RegistrarPagoAsync(Ana, deuda.Id, new PagoSolicitudDto(10m, Hoy));
+
+        Assert.Single(da.PagosGuardados);
+    }
+}

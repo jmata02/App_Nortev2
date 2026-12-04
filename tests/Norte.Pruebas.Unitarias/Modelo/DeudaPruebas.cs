@@ -135,6 +135,24 @@ public class DeudaPruebas
         Assert.True(pago.EsAutomatico);
     }
 
+    // ---------- PorcentajePagado ----------
+
+    [Theory]
+    [InlineData(100, 0, 0)]
+    [InlineData(100, 100, 100)]
+    [InlineData(162500, 97500, 60)]
+    [InlineData(3, 1, 33.33)]    // 33.333... se redondea a dos decimales
+    [InlineData(3, 2, 66.67)]    // 66.666... sube
+    [InlineData(8, 1, 12.5)]
+    public void PorcentajePagado_RedondeaADosDecimales(decimal total, decimal pagado, decimal esperado)
+    {
+        var deuda = NuevaDeuda(total);
+        if (pagado > 0)
+            deuda.RegistrarPago(pagado, Vencimiento);
+
+        Assert.Equal(esperado, deuda.PorcentajePagado());
+    }
+
     // ---------- CalcularEstado (vencimiento: 15/12/2026, aviso: 7 días) ----------
 
     [Theory]
