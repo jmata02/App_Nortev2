@@ -99,6 +99,22 @@ cambio en `ReporteDA.ContarDeudasActivasAsync` (módulo de Jurgen) para excluir 
   actualizado. 196 pruebas en verde; lint y build web sin errores.
 - `docs/EVIDENCIA_PARADIGMAS.md` (Concurrente): edición con `Version` + `xmin` y su prueba con
   `Task.WhenAll`.
+- Prueba contra PostgreSQL (Docker) sin generar migración (regla de riesgo 5, decidido con
+  Carlos): se agregaron a mano, solo en la base local, `CategoriaId uuid NULL` con FK `RESTRICT` e
+  índice y `EsActiva boolean NOT NULL DEFAULT true`, y se quitaron al terminar. Las 9 deudas que ya
+  existían quedaron activas y sin categoría. Resultados (script con `urllib` + `psql`, todo OK):
+  categoría de ingreso o ausente → 400; crear → 201 con `categoriaNombre`; editar → 200 y la
+  `version` devuelta cambia (`RETURNING xmin`) y sirve para un segundo PUT sin recargar; versión
+  vieja → 409; total menor que lo pagado → 400; total 2000 con 300 pagados → pendiente 1700 e
+  historial intacto; deuda inexistente → 404; 5 rondas de edición y pago simultáneos: 4 con un 409
+  y una donde el pago entró después de la edición, y en todas saldo = total − suma de pagos;
+  desactivar con versión vieja → 409; desactivar → el Dashboard (`ReporteDA.ContarDeudasActivasAsync`)
+  baja de 1 a 0 y vuelve a 1 al reactivar; pago y edición a una inactiva → 400; `?activas=false`
+  la lista y la lista por defecto no; reactivar una no recurrente la deja igual; reactivar una
+  recurrente vencida desde el 2026-08-26 la pasa al 2026-12-26 con saldo completo y **0** pagos;
+  editar una recurrente con cargo pendiente → 400. Tarea en segundo plano (al reiniciar el API):
+  la recurrente activa vencida el 2026-10-25 recibió 2 pagos automáticos y pasó al 2026-12-25; la
+  inactiva con la misma fecha quedó sin pagos y sin cambios.
 
 **Decisiones:** categoría solo de gasto y del catálogo existente; `GET ?activas` (activas por
 defecto); concurrencia de la edición en dos capas (versión en el Flujo y `xmin` en el DA);
@@ -112,9 +128,10 @@ Avance 1 (pedido de Carlos); se avisa al grupo.
 llave foránea a `categorias` (`ON DELETE RESTRICT`) y columna `EsActiva boolean NOT NULL
 DEFAULT true` (que `AddColumn` lleve `defaultValue: true`). Hasta entonces fallan
 `/api/deudas`, el Dashboard (`ContarDeudasActivasAsync`) y el ciclo de pagos recurrentes: **no
-hacer merge a `dev` sin la migración**. Sin probar contra PostgreSQL (esperan la migración): todo
-lo de esta segunda parte, incluido que la `Version` devuelta por el PUT (`RETURNING xmin` de
-Npgsql) sirva para un segundo PUT sin recargar; los fakes no cambian `Version`. Pendiente con el
+hacer merge a `dev` sin la migración**. Ya se probó contra PostgreSQL con columnas temporales
+(ver Hecho); cuando exista la migración, repetir una prueba corta y revisar la web en el
+navegador (no se probó en el navegador). Datos de prueba en la base local: usuario
+`prueba.edicion.*@norte.test`. Pendiente con el
 grupo: "hoy" UTC en el API y local en la web (ahora afecta también editar y el texto de
 reactivar); la categoría todavía no llega a Presupuestos ni a los reportes.
 
