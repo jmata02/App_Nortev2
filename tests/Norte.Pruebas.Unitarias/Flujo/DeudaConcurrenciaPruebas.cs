@@ -71,7 +71,6 @@ public class DeudaConcurrenciaPruebas
         Assert.Equal(2, da.PagosGuardados.Count);
     }
 
-    // Convierte la tarea en su resultado o en la excepción que lanzó, para comparar.
     [Fact]
     public async Task EditarAsync_EdicionYPagoSimultaneos_UnoSeGuardaYElOtroTerminaEnConflicto()
     {
@@ -92,6 +91,7 @@ public class DeudaConcurrenciaPruebas
         Assert.Single(resultados.OfType<DeudaRespuestaDto>());
     }
 
+    // Convierte la tarea en su resultado o en la excepción que lanzó, para comparar.
     private static async Task<object> Resultado(Task<DeudaRespuestaDto> tarea)
     {
         try

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 
 /**
  * Pide confirmación antes de una acción que cambia la deuda. Paradigma orientado a eventos:
@@ -8,6 +8,7 @@ import { useState } from 'react'
  */
 export default function Confirmacion({ titulo, children, textoConfirmar = 'Confirmar', alConfirmar, alCancelar }) {
   const [enviando, setEnviando] = useState(false)
+  const idTitulo = useId()
 
   const manejarConfirmar = async () => {
     setEnviando(true)
@@ -19,16 +20,17 @@ export default function Confirmacion({ titulo, children, textoConfirmar = 'Confi
   }
 
   return (
-    <div className="confirmacion" role="alertdialog" aria-labelledby="confirmacion-titulo">
-      <p id="confirmacion-titulo" className="confirmacion__titulo">
+    <div className="confirmacion" role="group" aria-labelledby={idTitulo}>
+      <p id={idTitulo} className="confirmacion__titulo">
         {titulo}
       </p>
       <div className="confirmacion__detalle">{children}</div>
       <div className="deudas__acciones">
-        <button className="boton" type="button" onClick={manejarConfirmar} disabled={enviando} autoFocus>
+        <button className="boton" type="button" onClick={manejarConfirmar} disabled={enviando}>
           {enviando ? 'Guardando…' : textoConfirmar}
         </button>
-        <button className="filtro" type="button" onClick={alCancelar} disabled={enviando}>
+        {/* El foco empieza en Cancelar: confirmar tiene que ser una decisión. */}
+        <button className="filtro" type="button" onClick={alCancelar} disabled={enviando} autoFocus>
           Cancelar
         </button>
       </div>

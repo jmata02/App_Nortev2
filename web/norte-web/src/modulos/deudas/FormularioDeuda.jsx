@@ -41,10 +41,11 @@ function validar(datos) {
 function cambiosEntre(deuda, datos, categorias) {
   const nombreCategoria = (id) => categorias.find((c) => c.id === id)?.nombre ?? 'Sin categoría'
   const siNo = (valor) => (valor ? 'Sí' : 'No')
+  // Se compara el valor guardado (el id de la categoría, no su nombre) y se formatea solo para mostrar.
   const campos = [
     ['Nombre', deuda.nombre, datos.nombre.trim()],
-    ['Tipo', nombreTipo(deuda.tipo), nombreTipo(datos.tipo)],
-    ['Categoría', nombreCategoria(deuda.categoriaId), nombreCategoria(datos.categoriaId)],
+    ['Tipo', deuda.tipo, datos.tipo, nombreTipo],
+    ['Categoría', deuda.categoriaId ?? '', datos.categoriaId, nombreCategoria],
     ['Monto total', deuda.montoTotal, Number(datos.montoTotal), formatearColones],
     ['Vencimiento', deuda.fechaVencimiento, datos.fechaVencimiento, formatearFecha],
     ['Pago recurrente', deuda.esRecurrente, datos.esRecurrente, siNo],
@@ -66,6 +67,7 @@ export default function FormularioDeuda({ deuda, alGuardar, alFallar, alCancelar
   const [datos, setDatos] = useState(() => datosDe(deuda))
   const [categorias, setCategorias] = useState([])
   const [error, setError] = useState(null)
+  const [errorCategorias, setErrorCategorias] = useState(null) // aparte: no se borra al escribir
   const [enviando, setEnviando] = useState(false)
   const [cambios, setCambios] = useState(null) // lista que se muestra en la confirmación
 
@@ -74,7 +76,7 @@ export default function FormularioDeuda({ deuda, alGuardar, alFallar, alCancelar
     let vigente = true
     listarCategorias('Gasto')
       .then((lista) => vigente && setCategorias(lista))
-      .catch((e) => vigente && setError({ campo: 'categoriaId', mensaje: `No se pudieron cargar las categorías: ${e.message}` }))
+      .catch((e) => vigente && setErrorCategorias(`No se pudieron cargar las categorías: ${e.message}`))
     return () => {
       vigente = false
     }
@@ -234,7 +236,7 @@ export default function FormularioDeuda({ deuda, alGuardar, alFallar, alCancelar
       </label>
 
       <p id={idError} className="mensaje-error" role="alert">
-        {error?.mensaje}
+        {error?.mensaje ?? errorCategorias}
       </p>
 
       <div className="deudas__acciones">

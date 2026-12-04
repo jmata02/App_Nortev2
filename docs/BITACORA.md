@@ -89,14 +89,34 @@ cambio en `ReporteDA.ContarDeudasActivasAsync` (módulo de Jurgen) para excluir 
   inactiva con borde punteado y chip "Inactiva"; ante un error (409 incluido) cierra la acción,
   recarga y muestra el mensaje del API; `publicarCambio` tras editar, desactivar y reactivar.
   Lint (0 advertencias) y build en Docker sin errores.
+- Revisión (`revisor`) y correcciones: `Deuda.Editar` rechaza (400) editar una recurrente con
+  un vencimiento ya pasado que la tarea todavía no cobró, para no perder ese cargo (vencer hoy sí
+  se permite); `EditarAsync` busca la deuda (404) antes de validar la categoría; el comentario de
+  `CategoriaId` ya no dice que los pagos la "heredan" (se sabe por su deuda); la tarjeta inactiva
+  atenúa solo la barra (el texto conserva el contraste AA); `Confirmacion` usa `useId`,
+  `role="group"` y pone el foco en Cancelar; `cambiosEntre` compara la categoría por id; el error
+  al cargar categorías ya no se borra al escribir; comentario de `IReporteDA.ContarDeudasActivasAsync`
+  actualizado. 196 pruebas en verde; lint y build web sin errores.
+- `docs/EVIDENCIA_PARADIGMAS.md` (Concurrente): edición con `Version` + `xmin` y su prueba con
+  `Task.WhenAll`.
+
+**Decisiones:** categoría solo de gasto y del catálogo existente; `GET ?activas` (activas por
+defecto); concurrencia de la edición en dos capas (versión en el Flujo y `xmin` en el DA);
+reactivar no cobra meses en pausa; una recurrente con cargo pendiente no se edita hasta que la
+tarea la renueve (decisión ante el hallazgo del `revisor`).
 
 **Desvíos del documento:** categorías en deudas, edición y desactivación amplían la propuesta del
 Avance 1 (pedido de Carlos); se avisa al grupo.
 
 **Pendiente:** **requiere migración** (Jurgen): columna `CategoriaId uuid NULL` en `deudas` con
 llave foránea a `categorias` (`ON DELETE RESTRICT`) y columna `EsActiva boolean NOT NULL
-DEFAULT true`. Hasta entonces el API no puede leer deudas
-contra PostgreSQL.
+DEFAULT true` (que `AddColumn` lleve `defaultValue: true`). Hasta entonces fallan
+`/api/deudas`, el Dashboard (`ContarDeudasActivasAsync`) y el ciclo de pagos recurrentes: **no
+hacer merge a `dev` sin la migración**. Sin probar contra PostgreSQL (esperan la migración): todo
+lo de esta segunda parte, incluido que la `Version` devuelta por el PUT (`RETURNING xmin` de
+Npgsql) sirva para un segundo PUT sin recargar; los fakes no cambian `Version`. Pendiente con el
+grupo: "hoy" UTC en el API y local en la web (ahora afecta también editar y el texto de
+reactivar); la categoría todavía no llega a Presupuestos ni a los reportes.
 
 #### Primera parte: pagos recurrentes, prueba del 409 y web
 

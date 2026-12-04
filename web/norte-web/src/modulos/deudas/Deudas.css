@@ -78,9 +78,8 @@
   border-style: dashed;
 }
 
-.deuda--inactiva .barra,
-.deuda--inactiva .tarjeta__cifras {
-  opacity: 0.6;
+.deuda--inactiva .barra {
+  opacity: 0.6; /* solo la barra: el texto conserva su contraste */
 }
 
 /* Confirmación antes de editar, desactivar o reactivar. */

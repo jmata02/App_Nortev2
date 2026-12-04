@@ -81,11 +81,12 @@ public class DeudaFlujo : IDeudaFlujo
     {
         var montoTotal = solicitud.MontoTotal ?? 0m;
         ValidarMonto(montoTotal, "El monto total");
-        var categoria = await ObtenerCategoriaDeGastoAsync(solicitud.CategoriaId);
 
+        // Primero que la deuda exista y sea del usuario (404), después el resto de los datos.
         var deuda = await _deudaDA.ObtenerParaModificarAsync(usuarioId, deudaId)
             ?? throw new RecursoNoEncontradoException("la deuda", deudaId);
         ValidarVersion(deuda, solicitud.Version);
+        var categoria = await ObtenerCategoriaDeGastoAsync(solicitud.CategoriaId);
 
         var hoy = Hoy();
         deuda.Editar(solicitud.Nombre, solicitud.Tipo ?? default, categoria.Id, montoTotal,

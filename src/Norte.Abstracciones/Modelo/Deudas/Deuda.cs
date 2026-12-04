@@ -30,7 +30,8 @@ public class Deuda
     public bool EsRecurrente { get; private set; }
 
     /// <summary>
-    /// Categoría de gasto del catálogo compartido; sus pagos la heredan. Es null solo en deudas
+    /// Categoría de gasto del catálogo compartido. Los pagos no la copian: se sabe por su deuda
+    /// (PagoDeuda.DeudaId). Hoy solo clasifica la deuda en la web. Es null solo en deudas
     /// registradas antes de que existiera (se muestran como "Sin categoría" hasta editarlas).
     /// </summary>
     public Guid? CategoriaId { get; private set; }
@@ -83,6 +84,13 @@ public class Deuda
     {
         ValidarQueEsteActiva("editarla");
         ValidarDatos(nombre, tipo, categoriaId, montoTotal);
+
+        // Si la tarea en segundo plano todavía no cobró un vencimiento ya pasado, editar ahora
+        // movería la fecha y se perderían esos cargos en silencio: primero que corra la tarea.
+        if (EsRecurrente && FechaVencimiento < hoy)
+            throw new ReglaNegocioException(
+                "Esta deuda recurrente tiene un cargo automático pendiente de registrar. " +
+                "Intente editarla de nuevo en un rato (la tarea corre cada hora).");
 
         // Igual que al crear: una recurrente vencida generaría cargos automáticos atrasados.
         if (esRecurrente && fechaVencimiento < hoy)

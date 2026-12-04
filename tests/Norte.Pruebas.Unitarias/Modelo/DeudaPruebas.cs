@@ -465,4 +465,27 @@ public class DeudaPruebas
     {
         Assert.Throws<ReglaNegocioException>(() => NuevaDeuda().Reactivar(HoyEdicion));
     }
+
+    [Fact]
+    public void Editar_RecurrenteConCargoPendiente_LanzaReglaNegocioYNoPierdeElCargo()
+    {
+        // Vencía el 1 de diciembre y la tarea aún no la renovó (por ejemplo, el API estuvo caído).
+        var deuda = NuevaRecurrente(50m, vence: new DateOnly(2026, 12, 1));
+
+        Assert.Throws<ReglaNegocioException>(() =>
+            deuda.Editar("Streaming", TipoDeuda.Suscripcion, CategoriasPrueba.Servicios.Id, 50m,
+                new DateOnly(2027, 1, 1), esRecurrente: true, HoyEdicion));
+        Assert.Equal(new DateOnly(2026, 12, 1), deuda.FechaVencimiento);
+        Assert.Single(deuda.RenovarHasta(HoyEdicion)); // el cargo de diciembre sigue pendiente
+    }
+
+    [Fact]
+    public void Editar_RecurrenteQueVenceHoy_SePermite()
+    {
+        var deuda = NuevaRecurrente(50m, vence: HoyEdicion);
+
+        deuda.Editar("Streaming", TipoDeuda.Suscripcion, CategoriasPrueba.Servicios.Id, 60m, HoyEdicion, true, HoyEdicion);
+
+        Assert.Equal(60m, deuda.MontoPendiente); // la tarea cobrará hoy el monto nuevo
+    }
 }

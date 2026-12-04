@@ -69,13 +69,16 @@ entrada, siempre devuelve lo mismo.
 ## Concurrente (Carlos)
 
 - **Módulo:** Deudas y pagos recurrentes. La tarea en segundo plano corre dentro del API desde que
-  arranca; la concurrencia optimista protege `POST /api/deudas/{id}/pagos`.
+  arranca; la concurrencia optimista protege `POST /api/deudas/{id}/pagos`, la edición
+  (`PUT /api/deudas/{id}`) y desactivar/reactivar.
 - **Problema que resuelve:** tres situaciones donde varias cosas pasan al mismo tiempo:
   1. Las suscripciones y mensualidades deben registrar su pago y pasar al mes siguiente **solas**
      cuando vencen, aunque nadie esté usando la aplicación.
   2. Al procesarlas, cada deuda es independiente: renovarlas una por una sería lento sin razón.
   3. Si dos pagos a la misma deuda llegan a la vez (dos pestañas, doble clic, la tarea automática
      y el usuario), los dos leerían el mismo saldo y uno borraría el descuento del otro.
+  4. Si el usuario edita una deuda con el formulario abierto mientras llega un pago o el cargo
+     automático, guardar pisaría ese cambio sin que lo vea.
 - **Tecnología:** C# `async`/`await`; ASP.NET Core `BackgroundService` con `PeriodicTimer` y
   `TimeProvider`; `Task.WhenAll` con `SemaphoreSlim` (máximo 8 a la vez); EF Core
   `IDbContextFactory` (un `DbContext` por tarea); concurrencia optimista de PostgreSQL con la
@@ -84,7 +87,9 @@ entrada, siempre devuelve lo mismo.
   - `src/Norte.Servicios/GeneradorPagosRecurrentesTarea.cs` → `ExecuteAsync` y `EjecutarCicloAsync`
   - `src/Norte.Servicios/ProcesadorPagosRecurrentes.cs` → `GenerarPagosDelDiaAsync`
   - `src/Norte.DA/PagoRecurrenteDA.cs` → `RenovarAsync`
-  - `src/Norte.DA/DeudaDA.cs` → `GuardarPagoAsync`
+  - `src/Norte.DA/DeudaDA.cs` → `GuardarPagoAsync` y `GuardarCambiosAsync`
+  - `src/Norte.Flujo/DeudaFlujo.cs` → `ValidarVersion` (la `Version` que la web vio al abrir el
+    formulario viaja de ida y vuelta en `DeudaRespuestaDto` / `DeudaEdicionDto`)
 - **Fragmentos:**
 
 ```csharp
@@ -169,6 +174,11 @@ catch (DbUpdateConcurrencyException)
     ninguna renovación hasta que todas empezaron, prueba que van en paralelo y que nunca pasan de 8.
   - `tests/.../Api/DeudasConcurrenciaPruebas.cs`: pagos lanzados a la vez con `Task.WhenAll` al
     `DeudasController`; uno recibe 201 y los demás 409 (2 y 5 pagos).
+  - `tests/.../Flujo/DeudaConcurrenciaPruebas.cs` →
+    `EditarAsync_EdicionYPagoSimultaneos_UnoSeGuardaYElOtroTerminaEnConflicto`: edición y pago
+    lanzados a la vez con `Task.WhenAll`; solo uno se guarda y el otro recibe 409. La edición con
+    una `Version` vieja también da 409 (`DeudaFlujoPruebas`). Estas dos todavía no se probaron
+    contra PostgreSQL: esperan la migración de `CategoriaId` y `EsActiva`.
   - Contra PostgreSQL en Docker: 10 pagos simultáneos de ₡10 a una deuda de ₡1000 → 2 respuestas
     201 y 8 respuestas 409, 2 pagos guardados y saldo ₡980 (nada perdido ni contado dos veces). Al
     arrancar el API, una suscripción vencida desde octubre generó sola sus 3 pagos automáticos, y un
@@ -182,6 +192,8 @@ catch (DbUpdateConcurrencyException)
   que terminen todas, y un semáforo deja pasar máximo ocho a la vez."
 - "Si dos pagos a la misma deuda llegan juntos, PostgreSQL compara la versión de la fila (`xmin`):
   el primero se guarda y el segundo recibe 409, así el saldo nunca queda mal."
+- "Al editar es igual, en dos capas: la web devuelve la `Version` que vio y, si ya no es la
+  actual, el API responde 409; y si algo entra entre la lectura y el guardado, lo detecta `xmin`."
 - "Lo probamos con pruebas que lanzan los pagos a la vez con `Task.WhenAll` y también contra la
   base real con diez pagos simultáneos."
 
