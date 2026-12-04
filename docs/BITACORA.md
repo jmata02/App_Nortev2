@@ -153,6 +153,17 @@ cambio en `ReporteDA.ContarDeudasActivasAsync` (módulo de Jurgen) para excluir 
   `aria-controls` solo cuando el historial está abierto; comentarios corregidos (`key={deuda.version}`
   recarga ante cualquier cambio de la deuda; el desempate del fake puede diferir del de
   PostgreSQL). 201 pruebas en verde; lint y build web sin errores.
+- Revisión de cobertura API → web (`/implementar-modulo Deudas`): los 7 endpoints de
+  `DeudasController` tienen su función en `deudasApi.js` y un componente que la usa (`listarDeudas`,
+  `crearDeuda`, `actualizarDeuda`, `desactivarDeuda`, `reactivarDeuda`, `listarPagos`,
+  `registrarPago`), y los 14 campos de `DeudaRespuestaDto`/`PagoRespuestaDto` se muestran o se
+  usan. Prueba en el navegador (columnas temporales, quitadas al terminar) de lo que faltaba:
+  crear con validaciones de la web (nombre, categoría) y con categoría visible en la tarjeta;
+  409 al confirmar una edición después de un pago hecho desde otra pestaña (aviso del API, lista
+  recargada con el saldo nuevo y la edición sin guardar); desactivar (desaparece de Activas, en
+  Inactivas solo "Ver historial" y "Reactivar") y reactivar con sus textos de confirmación; pago
+  mayor que el saldo → mensaje del API; fecha de pago futura → aviso de la web. Sin huecos: no se
+  cambió código.
 
 **Decisiones:** categoría solo de gasto y del catálogo existente; `GET ?activas` (activas por
 defecto); concurrencia de la edición en dos capas (versión en el Flujo y `xmin` en el DA);
