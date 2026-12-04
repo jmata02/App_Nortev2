@@ -164,6 +164,11 @@ cambio en `ReporteDA.ContarDeudasActivasAsync` (módulo de Jurgen) para excluir 
   Inactivas solo "Ver historial" y "Reactivar") y reactivar con sus textos de confirmación; pago
   mayor que el saldo → mensaje del API; fecha de pago futura → aviso de la web. Sin huecos: no se
   cambió código.
+- Mensajes de 409 de Deudas (`DeudaDA.GuardarPagoAsync`, `DeudaDA.GuardarCambiosAsync`,
+  `DeudaFlujo.ValidarVersion`): ya no piden "Recargue", porque la web recarga sola después del
+  error; ahora dicen que el cambio no se guardó y que revise los datos actuales. El fragmento de
+  `GuardarPagoAsync` en `docs/EVIDENCIA_PARADIGMAS.md` se actualizó igual. El mensaje genérico de
+  `ExcepcionesFiltro` (compartido) no se tocó.
 
 **Decisiones:** categoría solo de gasto y del catálogo existente; `GET ?activas` (activas por
 defecto); concurrencia de la edición en dos capas (versión en el Flujo y `xmin` en el DA);

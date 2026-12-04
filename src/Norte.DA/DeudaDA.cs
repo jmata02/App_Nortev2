@@ -78,7 +78,7 @@ public class DeudaDA : IDeudaDA
             // Se traduce a una excepción del dominio: el filtro del API responde 409 (riesgo 6).
             throw new ConflictoException(
                 "La deuda cambió mientras se registraba el pago (otro pago llegó al mismo tiempo). " +
-                "Recargue e intente de nuevo.");
+                "Su pago no se registró: revise el saldo actual e intente de nuevo.");
         }
     }
 
@@ -94,7 +94,7 @@ public class DeudaDA : IDeudaDA
         {
             throw new ConflictoException(
                 "La deuda cambió mientras se guardaba (llegó un pago o el cargo automático). " +
-                "Recargue para ver los datos actuales.");
+                "Su cambio no se guardó: revise los datos actuales e intente de nuevo.");
         }
     }
 }

@@ -129,7 +129,7 @@ public class DeudaFlujo : IDeudaFlujo
         if (versionVista != deuda.Version)
             throw new ConflictoException(
                 "La deuda cambió mientras tenía el formulario abierto (llegó un pago o el cargo " +
-                "automático). Recargue para ver los datos actuales.");
+                "automático). Su cambio no se guardó: revise los datos actuales e intente de nuevo.");
     }
 
     // Las deudas solo usan categorías de gasto del catálogo existente (no se crean nuevas).

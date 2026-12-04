@@ -65,7 +65,7 @@ public class DeudaConcurrenciaPruebas
             Resultado(flujo.RegistrarPagoAsync(Ana, Guid.NewGuid(), new PagoSolicitudDto(100m, null))),
             Resultado(flujo.RegistrarPagoAsync(Ana, Guid.NewGuid(), new PagoSolicitudDto(100m, null))));
 
-        // "Recargue e intente de nuevo": el reintento lee la versión nueva y ya no choca.
+        // "Revise el saldo actual e intente de nuevo": el reintento lee la versión nueva y ya no choca.
         await flujo.RegistrarPagoAsync(Ana, Guid.NewGuid(), new PagoSolicitudDto(100m, null));
 
         Assert.Equal(2, da.PagosGuardados.Count);
