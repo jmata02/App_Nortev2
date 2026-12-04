@@ -36,11 +36,14 @@ se hizo, quién lo hizo, qué decisiones se tomaron y qué falta. También alime
 
 ### 2026-12-04 · Carlos (con Claude) · Deudas y pagos recurrentes · `feature/modulo-deudas`
 
-#### Segunda parte: categorías, edición y desactivación
+#### Segunda parte: categorías, edición, desactivación, historial y filtros
 
 **Pedido:** categoría de gasto en cada deuda, editar deudas (`PUT /api/deudas/{id}`) con
 concurrencia optimista, y desactivar/reactivar sin perder historial. Carlos aprobó el plan y el
 cambio en `ReporteDA.ContarDeudasActivasAsync` (módulo de Jurgen) para excluir las inactivas.
+Después: probar contra PostgreSQL sin generar la migración; historial de pagos por deuda y
+filtros de la lista (plan aprobado); revisar que todo el API de Deudas funcione en la web; y
+quitar el "Recargue" de los mensajes de 409.
 
 **Hecho:**
 - Categoría: `Deuda.CategoriaId` (`Guid?`, setter privado; `Deuda.Crear` la exige),
@@ -170,13 +173,34 @@ cambio en `ReporteDA.ContarDeudasActivasAsync` (módulo de Jurgen) para excluir 
   `GuardarPagoAsync` en `docs/EVIDENCIA_PARADIGMAS.md` se actualizó igual. El mensaje genérico de
   `ExcepcionesFiltro` (compartido) no se tocó.
 
+**Paradigma evidenciado:**
+- Orientado a objetos: `Deuda.Editar`, `Desactivar`, `Reactivar`, `ValidarQueEsteActiva` y
+  `ValidarDatos` (`src/Norte.Abstracciones/Modelo/Deudas/Deuda.cs`), con setters privados.
+- Concurrente: `DeudaFlujo.ValidarVersion` y `DeudaDA.GuardarCambiosAsync` (versión + `xmin` → 409);
+  prueba `EditarAsync_EdicionYPagoSimultaneos_UnoSeGuardaYElOtroTerminaEnConflicto` con
+  `Task.WhenAll`; filtro `EsActiva` en `PagoRecurrenteDA`. Registrado en
+  `docs/EVIDENCIA_PARADIGMAS.md`.
+- Orientado a eventos: `FormularioDeuda.manejarEnvio`/`manejarConfirmar`,
+  `Confirmacion.manejarConfirmar`, `DeudasPagina.manejarClicAccion`, `manejarClicHistorial`,
+  `manejarCambioFiltroLista` y `manejarClicLimpiar`.
+- Reactivo: `publicarCambio` después de editar, desactivar y reactivar (lo escucha el Dashboard).
+
 **Decisiones:** categoría solo de gasto y del catálogo existente; `GET ?activas` (activas por
 defecto); concurrencia de la edición en dos capas (versión en el Flujo y `xmin` en el DA);
 reactivar no cobra meses en pausa; una recurrente con cargo pendiente no se edita hasta que la
-tarea la renueve (decisión ante el hallazgo del `revisor`).
+tarea la renueve (decisión ante el hallazgo del `revisor`); migración: probar con columnas
+temporales en la base local en vez de generarla (regla de riesgo 5, elegido por Carlos); filtros
+solo en la web sobre la lista cargada, y en Inactivas el filtro de estado usa el estado del API;
+historial con desempate por `Id` en pagos del mismo día (sin hora en el modelo).
 
 **Desvíos del documento:** categorías en deudas, edición, desactivación, historial de pagos y
 filtros de la lista amplían la propuesta del Avance 1 (pedido de Carlos); se avisa al grupo.
+
+**Problemas encontrados:** el `revisor` señaló que editar una recurrente con un cargo pendiente
+perdía ese cargo (corregido: 400) y que la opacidad de la tarjeta inactiva bajaba el contraste
+(corregido). Al quitar y volver a poner las columnas temporales, una recurrente inactiva quedó
+activa por el `DEFAULT true` y la tarea le registró 2 cargos (efecto de la prueba, no del código).
+`oxlint` marcó un `setState` dentro de un `useEffect` en `DeudasPagina` (se movió al manejador).
 
 **Pendiente:** **requiere migración** (Jurgen): columna `CategoriaId uuid NULL` en `deudas` con
 llave foránea a `categorias` (`ON DELETE RESTRICT`) y columna `EsActiva boolean NOT NULL
