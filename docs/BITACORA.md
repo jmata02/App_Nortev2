@@ -34,6 +34,98 @@ se hizo, quién lo hizo, qué decisiones se tomaron y qué falta. También alime
 
 <!-- ENTRADAS -->
 
+### 2026-12-01 · Mauricio (con Claude) · Presupuestos y capa reactiva · `feature/modulo-presupuestos`
+
+**Pedido:** construir el módulo Presupuestos de punta a punta (backend, pruebas y web) y
+completar la capa reactiva de la web (`almacenFinanciero.js`), que era solo un esqueleto y es
+lo más urgente para el Avance 2. Conectar la alerta del Dashboard al flujo de alertas.
+
+**Hecho:**
+- `Modelo/Presupuestos/Presupuesto.cs`: setters privados, fábrica `Crear`, `CambiarLimite`
+  (límite > 0 y máximo 2 decimales), `PorcentajeUsado` (2 decimales, AwayFromZero),
+  `EstaExcedido` y `CalcularEstado`. Nuevo enum `EstadoPresupuesto` (Normal, CercaDelLimite,
+  Excedido), calculado, no se guarda.
+- DTOs `DefinirPresupuestoSolicitudDto` (DataAnnotations) y `PresupuestoRespuestaDto`;
+  interfaces `IPresupuestoDA`, `IPresupuestoFlujo`, `IPresupuestosController`.
+- `Norte.DA/PresupuestoDA.cs`: todo filtrado por `UsuarioId`; índice único (23505) y `xmin`
+  (`DbUpdateConcurrencyException`) se traducen a `ConflictoException` (409).
+- `Norte.Flujo/PresupuestoFlujo.cs`: `ListarDelMesAsync` (3 consultas con `Task.WhenAll`) y
+  `DefinirAsync` (crea o cambia el límite; valida monto, que la categoría exista y sea de gasto).
+- `Norte.Api/Controllers/PresupuestosController.cs` con `[Authorize]`:
+  `GET /api/presupuestos?anio=&mes=` y `PUT /api/presupuestos`. Registro en
+  `ModuloPresupuestos.cs` (sin tocar `Program.cs`).
+- Pruebas: `Modelo/PresupuestoPruebas.cs`, `Flujo/PresupuestoFlujoPruebas.cs`,
+  `Flujo/PresupuestoConcurrenciaPruebas.cs`, fakes `PresupuestoDAFake` y
+  `PresupuestoDASimultaneoFake`. 60 pruebas nuevas, 149 en total.
+- Web: `api/presupuestosApi.js`; `reactivo/almacenFinanciero.js` con `TIPOS_CAMBIO`,
+  `ACCIONES_CAMBIO`, `ESTADOS_PRESUPUESTO`, `cambiosQueAfectanPresupuestos$`,
+  `historialCambios$`, `presupuestosDelMes$`, `recargarPresupuestos`, `alertasPresupuesto$`,
+  `cantidadAlertas$` y `window.__norte` solo en desarrollo; `PresupuestosPagina.jsx` conectada
+  al API y al flujo (sin datos de ejemplo ni `AvisoVistaPrevia`) con formulario
+  "Definir presupuesto"; `Presupuestos.css`.
+- Dashboard (con permiso de Jurgen): `DashboardPagina.jsx` muestra las alertas reales con
+  `useObservable(alertasPresupuesto$)`; se quitó `alertaEjemplo` de `datosEjemplo.js`; estilo
+  `.alerta--pendiente` en `Dashboard.css`. La suscripción de Jurgen con `debounceTime` no se tocó.
+- Menú compartido: `Layout.jsx`/`Layout.css` con un contador de alertas (`cantidadAlertas$`) y
+  `recargarPresupuestos()` al cambiar de página.
+- `docs/EVIDENCIA_PARADIGMAS.md`: fila y sección "Reactivo" con módulo, problema, tecnología,
+  fragmento de `presupuestosDelMes$`/`alertasPresupuesto$`, la frontera con eventos en
+  `manejarEnvio`, la prueba manual y las frases para la defensa.
+
+**Paradigma evidenciado:** reactivo en `web/norte-web/src/reactivo/almacenFinanciero.js`
+(`presupuestosDelMes$`: filter, debounceTime, merge, startWith, switchMap, catchError,
+shareReplay; `alertasPresupuesto$`: map; `historialCambios$`: scan; `cantidadAlertas$`:
+distinctUntilChanged), con suscriptores en `PresupuestosPagina.jsx`, `DashboardPagina.jsx` y
+`Layout.jsx`. Frontera con el orientado a eventos en `PresupuestosPagina.jsx` → `manejarEnvio`:
+después de guardar llama a `publicarCambio` y NO actualiza su lista a mano. De apoyo: POO en
+`Presupuesto.cs`, funcional reutilizado (`ReglaResumenFinanciero.CalcularGastoPorCategoria`) y
+concurrente (`Task.WhenAll` en `PresupuestoFlujo.ListarDelMesAsync`, `xmin` en `PresupuestoDA`).
+
+**Decisiones:**
+- "Cerca del límite" desde el 80 % (inclusivo, con el porcentaje redondeado que ve el usuario);
+  justo el 100 % todavía es CercaDelLimite; Excedido solo si lo gastado supera el límite.
+- `PUT /api/presupuestos` crea o actualiza (upsert). Año y mes opcionales y juntos; sin ellos
+  el API usa el mes actual en UTC, para que la web no calcule el mes con la hora local.
+- Lo gastado se calcula reutilizando `IReporteDA` e `IReglaResumenFinanciero` de Jurgen (avisado).
+- El cambio publicado es `{ tipo, accion, categoriaId, fecha? }` **sin monto**: la web no
+  calcula dinero, quien escucha vuelve a pedir los números al API. Jessica debe publicar así
+  desde Movimientos usando `TIPOS_CAMBIO` y `ACCIONES_CAMBIO`.
+- `shareReplay({ refCount: true })` para que al cerrar sesión no quede la lista de otro usuario.
+- Si dos solicitudes crean el mismo presupuesto a la vez, la segunda recibe 409 a propósito
+  (el índice único la detiene); no se reintenta.
+- Se tocaron `DashboardPagina.jsx` y `datosEjemplo.js` (módulo de Jurgen, aprobado por él) y
+  `Layout.jsx`/`Layout.css` (compartidos).
+
+**Desvíos del documento:** ninguno. El documento dice "alertar cuando se acerque o supere el
+límite" sin dar un número; el 80 % es decisión del integrante.
+
+**Problemas encontrados:**
+- El `git` de devkitPro (primero en el PATH) falla con SSL al hablar con GitHub; se usa el de
+  `C:\Program Files\Git\cmd`.
+- El revisor detectó que, con el menú siempre suscrito, `shareReplay` podía mostrar datos viejos
+  al navegar; se resolvió con `recargarPresupuestos()` (merge) al cambiar de página.
+- El revisor detectó que la entidad aceptaba límites con 3 decimales; ahora los rechaza.
+
+**Verificación:** `dotnet build` 0/0; 149/149 pruebas en Windows y en Docker;
+`has-pending-model-changes` → sin cambios; lint y build de la web limpios en Docker. En el
+navegador (usuario de prueba, gastos insertados por SQL porque Movimientos aún no tiene API):
+un cambio publicado desde la consola movió la barra de Alimentación de 65,33 % a 85,33 % sin
+recargar; 3 cambios seguidos → 1 petición (debounceTime); un ingreso → 0 peticiones (filter);
+el formulario crea el presupuesto y la página se entera por el flujo; con el Dashboard abierto
+apareció sola la alerta de Salud y el contador del menú pasó de 3 a 4; otra cuenta no ve la
+caché de la anterior; navegar trae datos frescos. 4 PUT simultáneos dejaron un solo registro.
+
+**Pendiente:**
+- No requiere migración. Sugerencia para Jurgen (opcional, requiere migración): un CHECK
+  `MontoLimite > 0` en la tabla `presupuestos`.
+- Jessica: publicar `publicarCambio(...)` desde Movimientos al crear, editar o eliminar.
+- La capa reactiva se probó a mano (la web no tiene corredor de pruebas); si el grupo aprueba
+  vitest, agregar pruebas de RxJS con `TestScheduler`.
+- La traducción real de 23505 y `xmin` a 409 no tiene prueba automática (necesita PostgreSQL).
+- Los montos se muestran sin céntimos (`formatearColones` es compartido): decidir en grupo.
+- Para Jurgen: el signo "−" del balance negativo del Dashboard queda en otra línea.
+- Al cerrar el PR: entrada en `CHANGELOG.md`.
+
 ### 2026-11-27 · Jurgen (con Claude) · Pruebas de prioridad alta · `chore/pruebas-prioridad-alta`
 
 **Pedido:** agregar las pruebas de prioridad alta que sugirió el agente `pruebas` en la revisión

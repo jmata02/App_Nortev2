@@ -11,7 +11,7 @@ conforme avanza; esta tabla pasa casi tal cual al documento final.
 | Funcional | Jurgen | Dashboard y reportes | `Norte.Reglas/ReglaResumenFinanciero.cs` → `CalcularTotales`, `CalcularGastoPorCategoria`, `CalcularTendencia` (`Where`, `GroupBy`, `Select`, `Aggregate`) | Los reportes son transformaciones de una colección de movimientos en resúmenes: con funciones puras salen siempre igual, no alteran los datos y se prueban sin base de datos |
 | Concurrente | Carlos | Deudas y pagos recurrentes | | |
 | Orientado a eventos | Jessica | Movimientos, Metas (web) | | |
-| Reactivo | Mauricio | Presupuestos (web) | | |
+| Reactivo | Mauricio | Presupuestos (web), con suscriptores en Dashboard y menú | `web/norte-web/src/reactivo/almacenFinanciero.js` → `presupuestosDelMes$` (`filter`, `debounceTime`, `merge`, `startWith`, `switchMap`, `catchError`, `shareReplay`), `alertasPresupuesto$` (`map`), `historialCambios$` (`scan`), `cantidadAlertas$` (`distinctUntilChanged`); consumidos con `useObservable` en `PresupuestosPagina.jsx`, `DashboardPagina.jsx` y `Layout.jsx` | Un gasto tiene consecuencias en varias pantallas que no se conocen entre sí: con un flujo observable, quien publica no sabe quién escucha y cada suscriptor se actualiza solo, sin recargar la página |
 
 ## Funcional (Jurgen)
 
@@ -65,6 +65,101 @@ var totalesPorCategoria = transacciones
 sus parámetros y no produce efectos: no consulta la base, no lee la hora (la fecha "hoy" se la
 pasa el Flujo), no guarda nada y no modifica la colección que recibe. Por eso, con la misma
 entrada, siempre devuelve lo mismo.
+
+## Reactivo (Mauricio)
+
+- **Módulo:** Presupuestos (web), como capa compartida: la página de Presupuestos, las
+  alertas del Dashboard y el contador del menú están suscritos al mismo flujo. Los datos salen
+  de `GET /api/presupuestos`.
+- **Problema que resuelve:** cuando se registra un gasto o se define un límite, varias partes
+  de la interfaz deben actualizarse (las barras de Presupuestos, las alertas del Dashboard, el
+  contador del menú) sin recargar la página y sin que el módulo que registró el cambio tenga
+  que conocer a cada una. Además: una ráfaga de cambios no debe disparar una petición por cada
+  uno, un error del API no debe dejar la pantalla congelada y un usuario no debe ver datos de
+  otro.
+- **Tecnología:** JavaScript con **RxJS 7**: `Subject` como fuente, operadores `filter`,
+  `debounceTime`, `merge`, `startWith`, `switchMap`, `catchError`, `shareReplay`, `map`,
+  `scan` y `distinctUntilChanged`; el hook `useObservable` (React 19) conecta cada observable
+  con un componente y cancela la suscripción al desmontarse.
+- **Archivo y método:** `web/norte-web/src/reactivo/almacenFinanciero.js` →
+  `presupuestosDelMes$` y `alertasPresupuesto$` (también `cambiosQueAfectanPresupuestos$`,
+  `historialCambios$` y `cantidadAlertas$`). Frontera con el orientado a eventos:
+  `web/norte-web/src/modulos/presupuestos/PresupuestosPagina.jsx` → `manejarEnvio`.
+- **Fragmento:**
+
+```js
+export const presupuestosDelMes$ = merge(
+  // debounceTime: una ráfaga de cambios (por ejemplo, 3 gastos seguidos) produce una sola recarga.
+  cambiosQueAfectanPresupuestos$.pipe(debounceTime(300)),
+  // merge: también recarga cuando alguien lo pide con recargarPresupuestos().
+  recargas$,
+).pipe(
+  // startWith: emite al suscribirse, para hacer la carga inicial sin esperar un cambio.
+  startWith(null),
+  // switchMap: pide la lista al API; si llega otro cambio antes de que responda, descarta la vieja.
+  switchMap(() =>
+    from(listarPresupuestos()).pipe(
+      map((presupuestos) => ({ presupuestos, error: null, cargando: false })),
+      // catchError va DENTRO del switchMap: un error del API no mata el flujo, solo esta carga.
+      catchError((error) => of({ presupuestos: [], error: error.message, cargando: false })),
+    ),
+  ),
+  // shareReplay: todos los suscriptores comparten una sola petición y reciben el último valor.
+  // refCount: true suelta la caché cuando nadie escucha (al cerrar sesión no queda la del otro usuario).
+  shareReplay({ bufferSize: 1, refCount: true }),
+)
+
+// Reactivo (map): de la lista del API se derivan las alertas; el estado lo decidió el backend.
+export const alertasPresupuesto$ = presupuestosDelMes$.pipe(
+  map(({ presupuestos }) => presupuestos.filter((presupuesto) => presupuesto.estado !== ESTADOS_PRESUPUESTO.NORMAL)),
+)
+```
+
+La frontera entre eventos y reactivo, en `PresupuestosPagina.jsx` → `manejarEnvio`:
+
+```js
+      await definirPresupuesto({ categoriaId, montoLimite: Number(montoLimite.trim()) })
+
+      // Frontera eventos → reactivo: aquí termina el evento y empieza la propagación.
+      // La página NO actualiza su lista a mano (no hay setPresupuestos): se entera por
+      // presupuestosDelMes$, igual que cualquier otro suscriptor. Quien publica no sabe quién escucha.
+      publicarCambio({ tipo: TIPOS_CAMBIO.PRESUPUESTO, accion: ACCIONES_CAMBIO.DEFINIDO, categoriaId })
+```
+
+- **Por qué este paradigma y no otro:** con solo eventos, el formulario que registra un gasto
+  tendría que llamar a mano a cada pantalla afectada (Presupuestos, Dashboard, menú, y luego
+  Metas): acoplamiento que crece con cada módulo. Con un flujo reactivo, el módulo publica una
+  vez y cada interesado se suscribe; agregar un suscriptor nuevo no cambia a quien publica. Los
+  operadores resuelven con una línea problemas de tiempo que a mano serían complicados: juntar
+  ráfagas (`debounceTime`), descartar respuestas viejas (`switchMap`), no repetir peticiones
+  (`shareReplay`) y sobrevivir a errores (`catchError`). La web sigue sin calcular dinero: el
+  flujo solo decide **cuándo** volver a pedir los números al API; el porcentaje y el estado los
+  calcula el backend (`Presupuesto.CalcularEstado`).
+
+**Cómo se demostró (prueba manual en el navegador, 2026-12-01):** con gastos insertados en la
+base y el atajo de desarrollo `__norte.publicarCambio(...)` (no existe en el build):
+1. Un gasto publicado movió la barra de Alimentación de 65,33 % a 85,33 % sin recargar la página.
+2. Tres cambios seguidos produjeron **una** sola petición al API (`debounceTime`).
+3. Un ingreso llegó al historial (`scan`) pero hizo **cero** peticiones (`filter`).
+4. Con el Dashboard abierto apareció sola la alerta de Salud y el contador del menú pasó de 3 a 4.
+5. Al cerrar sesión y entrar con otra cuenta, no se vio la lista anterior (`refCount: true`).
+
+**Para la defensa:**
+- "El evento del usuario **inicia** la acción: `onSubmit` valida, llama al API y publica un
+  cambio. El flujo reactivo **propaga** las consecuencias a quien esté suscrito."
+- "La prueba de que son cosas distintas: la propia página que guarda no actualiza su lista; se
+  entera por el mismo flujo que el Dashboard y el menú. Quien publica no sabe quién escucha."
+- "`debounceTime` junta tres gastos seguidos en una sola recarga; `switchMap` descarta una
+  respuesta vieja; `shareReplay` hace que todos compartan una sola petición."
+- "La web no calcula dinero: el flujo solo decide cuándo volver a pedir; el estado lo decide la
+  entidad `Presupuesto` en el backend."
+
+**Pregunta probable:** *¿Esto no es lo mismo que un `useState` con `onClick`?* No. Un
+`useState` con `onClick` es orientado a eventos y local: el componente que recibe el clic
+cambia su propio estado. Aquí el cambio sale de un módulo y llega a otros que el emisor no
+conoce (Dashboard, menú), pasa por transformaciones en el tiempo (`filter`, `debounceTime`,
+`switchMap`) y cualquier componente nuevo puede suscribirse sin tocar a quien publica. Eso es
+un flujo de datos observable, no un manejador de evento.
 
 ## Plantilla por paradigma
 
