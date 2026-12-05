@@ -7,10 +7,10 @@ conforme avanza; esta tabla pasa casi tal cual al documento final.
 
 | Paradigma | Responsable | Módulo | Evidencia en el código | Justificación |
 |-----------|-------------|--------|------------------------|---------------|
-| Orientado a objetos | Jessica | Movimientos, Metas | | |
+| Orientado a objetos | Jessica | Movimientos, Metas | `Transaccion.cs` → `Crear` y `Editar` | Encapsula los datos de los movimientos y centraliza las validaciones para mantener la integridad de la entidad |
 | Funcional | Jurgen | Dashboard y reportes | `Norte.Reglas/ReglaResumenFinanciero.cs` → `CalcularTotales`, `CalcularGastoPorCategoria`, `CalcularTendencia` (`Where`, `GroupBy`, `Select`, `Aggregate`) | Los reportes son transformaciones de una colección de movimientos en resúmenes: con funciones puras salen siempre igual, no alteran los datos y se prueban sin base de datos |
 | Concurrente | Carlos | Deudas y pagos recurrentes | | |
-| Orientado a eventos | Jessica | Movimientos, Metas (web) | | |
+| Orientado a eventos | Jessica | Movimientos, Metas (web) | `MovimientosPagina.jsx` → `manejarEnvio`, `manejarCambio`, `manejarEditar` y `manejarEliminar` | Responde a las acciones del usuario mediante eventos y notifica los cambios financieros al almacén reactivo |
 | Reactivo | Mauricio | Presupuestos (web), con suscriptores en Dashboard y menú | `web/norte-web/src/reactivo/almacenFinanciero.js` → `presupuestosDelMes$` (`filter`, `debounceTime`, `merge`, `startWith`, `switchMap`, `catchError`, `shareReplay`), `alertasPresupuesto$` (`map`), `historialCambios$` (`scan`), `cantidadAlertas$` (`distinctUntilChanged`); consumidos con `useObservable` en `PresupuestosPagina.jsx`, `DashboardPagina.jsx` y `Layout.jsx` | Un gasto tiene consecuencias en varias pantallas que no se conocen entre sí: con un flujo observable, quien publica no sabe quién escucha y cada suscriptor se actualiza solo, sin recargar la página |
 
 ## Funcional (Jurgen)

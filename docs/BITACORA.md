@@ -48,6 +48,7 @@ se hizo, quién lo hizo, qué decisiones se tomaron y qué falta. También alime
 - Adaptación de la interfaz al diseño existente de Norte.
 - Verificación del registro y edición de movimientos desde la aplicación.
 - Ejecución de lint sin errores ni advertencias y compilación de producción exitosa.
+- Actualización del CHANGELOG y de la tabla de evidencia de los paradigmas orientado a objetos y orientado a eventos.
 
 **Paradigma evidenciado:** programación orientada a eventos en MovimientosPagina.jsx mediante los manejadores onClick, onChange y onSubmit, que permiten responder a las acciones del usuario.
 
