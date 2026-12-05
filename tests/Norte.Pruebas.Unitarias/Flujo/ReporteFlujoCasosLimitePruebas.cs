@@ -23,15 +23,14 @@ public class ReporteFlujoCasosLimitePruebas
     private ReporteFlujo CrearFlujo(TimeProvider reloj) => new(_reporteDA, new ReglaResumenFinanciero(), reloj);
 
     private void Agregar(Guid usuarioId, TipoMovimiento tipo, decimal monto, int anio, int mes) =>
-        _reporteDA.Transacciones.Add(new Transaccion
-        {
-            Id = Guid.NewGuid(),
-            UsuarioId = usuarioId,
-            CategoriaId = _comida.Id,
-            Tipo = tipo,
-            Monto = monto,
-            Fecha = new DateOnly(anio, mes, 5),
-        });
+    _reporteDA.Transacciones.Add(Transaccion.Crear(
+        usuarioId,
+        _comida.Id,
+        tipo,
+        monto,
+        new DateOnly(anio, mes, 5),
+        null,
+        DateTime.UtcNow));
 
     [Fact]
     public async Task ObtenerResumenAsync_NocheDel30DeNoviembreEnCostaRica_UsaDiciembrePorqueEnUtcYaEs1()

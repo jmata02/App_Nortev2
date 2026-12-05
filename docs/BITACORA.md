@@ -34,6 +34,32 @@ se hizo, quién lo hizo, qué decisiones se tomaron y qué falta. También alime
 
 <!-- ENTRADAS -->
 
+### 2026-12-04 · Jessica Marín Céspedes · Movimientos · `feature/modulo-movimientos`
+
+**Pedido:** desarrollar el backend del módulo de Movimientos, siguiendo la arquitectura y las reglas establecidas por el equipo.
+
+**Hecho:**
+- Configuración del entorno local con Docker y actualización de la rama con los cambios de dev.
+- Encapsulamiento de la entidad Transaccion mediante los métodos Crear y Editar.
+- Creación de DTOs e interfaces para el módulo.
+- Implementación de TransaccionDA y TransaccionFlujo para registrar, consultar, editar y eliminar movimientos.
+- Validación de montos, fechas y tipos de categoría.
+- Creación de MovimientosController y registro de dependencias en ModuloMovimientos.
+- Adaptación de las pruebas existentes de Reportes y Presupuestos al encapsulamiento de Transaccion.
+- Incorporación de seis casos de prueba para la entidad Transaccion.
+- Verificación de los cuatro endpoints de Movimientos en Swagger.
+
+**Paradigma evidenciado:** programación orientada a objetos en Transaccion.cs mediante encapsulamiento, propiedades con setters privados y métodos que controlan la creación y modificación de la entidad.
+
+**Decisiones:** mantener la arquitectura existente, reutilizar las reglas de negocio del proyecto y filtrar las consultas por el usuario autenticado. Se utilizó ChatGPT como apoyo durante el desarrollo y la revisión del código.
+
+**Desvíos del documento:** ninguno.
+
+**Problemas encontrados:** configuración inicial de Docker y WSL. Se resolvió mediante la instalación de los componentes requeridos.
+
+**Pendiente:** conectar la interfaz de Movimientos con la API, incorporar los manejadores de eventos, integrar la publicación de cambios financieros y realizar las pruebas funcionales.
+
+
 ### 2026-12-01 · Mauricio (con Claude) · Presupuestos y capa reactiva · `feature/modulo-presupuestos`
 
 **Pedido:** construir el módulo Presupuestos de punta a punta (backend, pruebas y web) y

@@ -47,15 +47,15 @@ public class PresupuestoFlujoPruebas
     }
 
     private void AgregarMovimiento(Guid usuarioId, Categoria categoria, TipoMovimiento tipo, decimal monto, DateOnly fecha) =>
-        _reporteDA.Transacciones.Add(new Transaccion
-        {
-            Id = Guid.NewGuid(),
-            UsuarioId = usuarioId,
-            CategoriaId = categoria.Id,
-            Tipo = tipo,
-            Monto = monto,
-            Fecha = fecha,
-        });
+    _reporteDA.Transacciones.Add(Transaccion.Crear(
+        usuarioId,
+        categoria.Id,
+        tipo,
+        monto,
+        fecha,
+        null,
+        DateTime.UtcNow));
+
 
     private void AgregarGasto(Guid usuarioId, Categoria categoria, decimal monto, DateOnly? fecha = null) =>
         AgregarMovimiento(usuarioId, categoria, TipoMovimiento.Gasto, monto, fecha ?? new DateOnly(2026, 11, 10));
