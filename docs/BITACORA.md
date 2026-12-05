@@ -36,6 +36,30 @@ se hizo, quién lo hizo, qué decisiones se tomaron y qué falta. También alime
 
 ### 2026-12-04 · Jessica Marín Céspedes · Metas de ahorro · `feature/modulo-metas`
 
+**Pedido:** implementar la interfaz web del módulo de Metas de ahorro y su integración con la API.
+
+**Hecho:**
+- Implementación del registro, edición y eliminación de metas de ahorro.
+- Incorporación del formulario para registrar aportes.
+- Visualización del monto ahorrado, monto objetivo y porcentaje de avance.
+- Identificación de metas completadas.
+- Incorporación del historial de aportes.
+- Integración con el almacén reactivo para notificar y recibir cambios financieros.
+- Adaptación de la interfaz al diseño Norte tornasol.
+- Verificación funcional y compilación del frontend.
+
+**Paradigma evidenciado:** programación orientada a eventos mediante los manejadores onClick, onChange y onSubmit de MetasPagina.jsx.
+
+**Decisiones:** reutilizar los componentes y estilos existentes, mantener los cálculos en el backend y presentar el historial de aportes dentro de cada tarjeta.
+
+**Desvíos del documento:** ninguno identificado.
+
+**Problemas encontrados:** ninguno documentado.
+
+**Pendiente:** revisión e integración del módulo mediante Pull Request.
+
+### 2026-12-04 · Jessica Marín Céspedes · Metas de ahorro · `feature/modulo-metas`
+
 **Pedido:** desarrollar el backend del módulo de Metas de ahorro.
 
 **Hecho:**
