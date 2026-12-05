@@ -34,6 +34,59 @@ se hizo, quién lo hizo, qué decisiones se tomaron y qué falta. También alime
 
 <!-- ENTRADAS -->
 
+### 2026-12-04 · Jessica Marín Céspedes · Movimientos · `feature/modulo-movimientos`
+
+**Pedido:** implementar la interfaz del módulo de Movimientos y conectarla con la API.
+
+**Hecho:**
+- Creación del servicio de comunicación con la API de Movimientos.
+- Implementación del formulario para registrar y editar ingresos y gastos.
+- Implementación de la eliminación de movimientos con confirmación.
+- Incorporación de filtros por tipo, categoría y rango de fechas.
+- Validaciones de los campos del formulario y manejo de mensajes de confirmación y error.
+- Integración con el almacén reactivo para publicar los cambios realizados en los movimientos.
+- Adaptación de la interfaz al diseño existente de Norte.
+- Verificación del registro y edición de movimientos desde la aplicación.
+- Ejecución de lint sin errores ni advertencias y compilación de producción exitosa.
+- Actualización del CHANGELOG y de la tabla de evidencia de los paradigmas orientado a objetos y orientado a eventos.
+
+**Paradigma evidenciado:** programación orientada a eventos en MovimientosPagina.jsx mediante los manejadores onClick, onChange y onSubmit, que permiten responder a las acciones del usuario.
+
+**Decisiones:** reutilizar los componentes, estilos, cliente HTTP y almacén reactivo existentes. Se utilizó ChatGPT como apoyo durante la implementación y revisión del código.
+
+**Desvíos del documento:** ninguno identificado.
+
+**Problemas encontrados:** advertencia de Vite por el tamaño del archivo JavaScript generado, sin afectar la compilación.
+
+**Pendiente:** completar las verificaciones funcionales restantes y realizar la integración con dev mediante Pull Request.
+
+
+### 2026-12-04 · Jessica Marín Céspedes · Movimientos · `feature/modulo-movimientos`
+
+**Pedido:** desarrollar el backend del módulo de Movimientos, siguiendo la arquitectura y las reglas establecidas por el equipo.
+
+**Hecho:**
+- Configuración del entorno local con Docker y actualización de la rama con los cambios de dev.
+- Encapsulamiento de la entidad Transaccion mediante los métodos Crear y Editar.
+- Creación de DTOs e interfaces para el módulo.
+- Implementación de TransaccionDA y TransaccionFlujo para registrar, consultar, editar y eliminar movimientos.
+- Validación de montos, fechas y tipos de categoría.
+- Creación de MovimientosController y registro de dependencias en ModuloMovimientos.
+- Adaptación de las pruebas existentes de Reportes y Presupuestos al encapsulamiento de Transaccion.
+- Incorporación de seis casos de prueba para la entidad Transaccion.
+- Verificación de los cuatro endpoints de Movimientos en Swagger.
+
+**Paradigma evidenciado:** programación orientada a objetos en Transaccion.cs mediante encapsulamiento, propiedades con setters privados y métodos que controlan la creación y modificación de la entidad.
+
+**Decisiones:** mantener la arquitectura existente, reutilizar las reglas de negocio del proyecto y filtrar las consultas por el usuario autenticado. Se utilizó ChatGPT como apoyo durante el desarrollo y la revisión del código.
+
+**Desvíos del documento:** ninguno.
+
+**Problemas encontrados:** configuración inicial de Docker y WSL. Se resolvió mediante la instalación de los componentes requeridos.
+
+**Pendiente:** conectar la interfaz de Movimientos con la API, incorporar los manejadores de eventos, integrar la publicación de cambios financieros y realizar las pruebas funcionales.
+
+
 ### 2026-12-01 · Mauricio (con Claude) · Presupuestos y capa reactiva · `feature/modulo-presupuestos`
 
 **Pedido:** construir el módulo Presupuestos de punta a punta (backend, pruebas y web) y

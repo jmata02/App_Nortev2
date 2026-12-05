@@ -15,14 +15,15 @@ public class ReglaResumenFinancieroPruebas
 
     private readonly ReglaResumenFinanciero _regla = new();
 
-    private static Transaccion Movimiento(Categoria categoria, decimal monto, int mes = 11, int dia = 10, int anio = 2026) => new()
-    {
-        Id = Guid.NewGuid(),
-        CategoriaId = categoria.Id,
-        Tipo = categoria.Tipo,
-        Monto = monto,
-        Fecha = new DateOnly(anio, mes, dia),
-    };
+    private static Transaccion Movimiento(Categoria categoria, decimal monto, int mes = 11, int dia = 10, int anio = 2026) =>
+    Transaccion.Crear(
+        Guid.NewGuid(),
+        categoria.Id,
+        categoria.Tipo,
+        monto,
+        new DateOnly(anio, mes, dia),
+        null,
+        DateTime.UtcNow);
 
     [Fact]
     public void CalcularTotales_SumaIngresosYGastosSoloDelPeriodo()
