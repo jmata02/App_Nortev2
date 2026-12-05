@@ -7,10 +7,10 @@ conforme avanza; esta tabla pasa casi tal cual al documento final.
 
 | Paradigma | Responsable | Módulo | Evidencia en el código | Justificación |
 |-----------|-------------|--------|------------------------|---------------|
-| Orientado a objetos | Jessica | Movimientos, Metas | | |
+| Orientado a objetos | Jessica | Movimientos, Metas | `MetaAhorro.cs` → `Crear`, `Editar`, `RegistrarAporte`, `MontoAhorrado`, `PorcentajeAvance` y `EstaCompletada`; `AporteMeta.cs` → `Crear` | Aplica encapsulamiento y define comportamientos propios de las entidades, protegiendo sus datos y garantizando la validez de los aportes |
 | Funcional | Jurgen | Dashboard y reportes | `Norte.Reglas/ReglaResumenFinanciero.cs` → `CalcularTotales`, `CalcularGastoPorCategoria`, `CalcularTendencia` (`Where`, `GroupBy`, `Select`, `Aggregate`) | Los reportes son transformaciones de una colección de movimientos en resúmenes: con funciones puras salen siempre igual, no alteran los datos y se prueban sin base de datos |
 | Concurrente | Carlos | Deudas y pagos recurrentes | | |
-| Orientado a eventos | Jessica | Movimientos, Metas (web) | | |
+| Orientado a eventos | Jessica | Movimientos, Metas (web) | `MetasPagina.jsx` → `manejarEnvio`, `manejarEnvioAporte`, `manejarCambio`, `manejarEditar` y `manejarEliminar` | Responde a las acciones del usuario mediante eventos y publica los cambios realizados en las metas de ahorro |
 | Reactivo | Mauricio | Presupuestos (web), con suscriptores en Dashboard y menú | `web/norte-web/src/reactivo/almacenFinanciero.js` → `presupuestosDelMes$` (`filter`, `debounceTime`, `merge`, `startWith`, `switchMap`, `catchError`, `shareReplay`), `alertasPresupuesto$` (`map`), `historialCambios$` (`scan`), `cantidadAlertas$` (`distinctUntilChanged`); consumidos con `useObservable` en `PresupuestosPagina.jsx`, `DashboardPagina.jsx` y `Layout.jsx` | Un gasto tiene consecuencias en varias pantallas que no se conocen entre sí: con un flujo observable, quien publica no sabe quién escucha y cada suscriptor se actualiza solo, sin recargar la página |
 
 ## Funcional (Jurgen)
@@ -160,6 +160,58 @@ cambia su propio estado. Aquí el cambio sale de un módulo y llega a otros que 
 conoce (Dashboard, menú), pasa por transformaciones en el tiempo (`filter`, `debounceTime`,
 `switchMap`) y cualquier componente nuevo puede suscribirse sin tocar a quien publica. Eso es
 un flujo de datos observable, no un manejador de evento.
+
+
+## Orientada a objetos — Jessica
+
+### Módulo de Movimientos
+
+**Archivo:** `src/Norte.Abstracciones/Modelo/Movimientos/Transaccion.cs`
+
+La entidad Transaccion aplica encapsulamiento mediante propiedades con setters privados. Los métodos Crear y Editar permiten controlar la asignación de los datos y validar los montos, fechas, categorías y descripciones antes de modificar el estado del objeto.
+
+### Módulo de Metas de ahorro
+
+**Archivo:** `src/Norte.Abstracciones/Modelo/Metas/MetaAhorro.cs`
+
+```csharp
+public AporteMeta RegistrarAporte(decimal monto, DateOnly fecha)
+{
+    var aporte = AporteMeta.Crear(Id, monto, fecha);
+
+    _aportes.Add(aporte);
+
+    return aporte;
+}
+```
+
+La entidad MetaAhorro administra su propia colección de aportes y define los comportamientos necesarios para calcular el ahorro acumulado, el porcentaje de avance y determinar si una meta está completada. Esto permite mantener las reglas de negocio dentro de la entidad y proteger sus datos de modificaciones directas.
+
+## Orientada a eventos — Jessica
+
+### Módulo de Movimientos
+
+**Archivo:** `web/norte-web/src/modulos/movimientos/MovimientosPagina.jsx`
+
+Se utilizan los eventos onClick, onChange y onSubmit para responder a las acciones del usuario, como registrar, editar, eliminar y filtrar movimientos.
+
+### Módulo de Metas de ahorro
+
+**Archivo:** `web/norte-web/src/modulos/metas/MetasPagina.jsx`
+
+```jsx
+<button
+  className="accion metas__aportar"
+  type="button"
+  onClick={() => manejarAporte(meta)}
+  disabled={guardando}
+>
+  + Aportar
+</button>
+```
+El evento onClick ejecuta el manejador correspondiente para mostrar el formulario de aportes. Los eventos onChange permiten actualizar los datos ingresados y onSubmit ejecuta el proceso de registro.
+Después de completar una operación correctamente, se publica un evento en el almacén financiero, permitiendo que los componentes suscritos reciban la notificación y actualicen su información.
+
 
 ## Plantilla por paradigma
 
