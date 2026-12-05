@@ -41,10 +41,17 @@ public class ReporteDA : IReporteDA
             .CountAsync(d => d.UsuarioId == usuarioId && d.MontoPendiente > 0);
     }
 
-    public async Task<int> ContarMetasEnCursoAsync(Guid usuarioId, DateOnly hoy)
+    public async Task<int> ContarMetasEnCursoAsync(
+     Guid usuarioId, DateOnly hoy)
     {
-        await using var contexto = await _fabricaContextos.CreateDbContextAsync();
+        await using var contexto =
+            await _fabricaContextos.CreateDbContextAsync();
+
         return await contexto.MetasAhorro.AsNoTracking()
-            .CountAsync(m => m.UsuarioId == usuarioId && m.FechaLimite >= hoy);
+            .CountAsync(m =>
+                m.UsuarioId == usuarioId &&
+                m.FechaLimite >= hoy &&
+                m.Aportes.Sum(a => a.Monto) < m.MontoObjetivo);
     }
+
 }

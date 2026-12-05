@@ -13,8 +13,18 @@ public class MetaAhorroConfiguracion : IEntityTypeConfiguration<MetaAhorro>
         entidad.HasKey(m => m.Id);
         entidad.Property(m => m.Nombre).HasMaxLength(100).IsRequired();
         entidad.Property(m => m.Version).IsRowVersion();
-        entidad.HasOne<Usuario>().WithMany().HasForeignKey(m => m.UsuarioId);
-        entidad.HasMany(m => m.Aportes).WithOne().HasForeignKey(a => a.MetaAhorroId);
+
+        entidad.HasOne<Usuario>()
+            .WithMany()
+            .HasForeignKey(m => m.UsuarioId);
+
+        entidad.HasMany(m => m.Aportes)
+            .WithOne()
+            .HasForeignKey(a => a.MetaAhorroId);
+
+        entidad.Navigation(m => m.Aportes)
+            .HasField("_aportes")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }
 
