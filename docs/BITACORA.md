@@ -36,6 +36,32 @@ se hizo, quién lo hizo, qué decisiones se tomaron y qué falta. También alime
 
 ### 2026-12-04 · Jessica Marín Céspedes · Movimientos · `feature/modulo-movimientos`
 
+**Pedido:** implementar la interfaz del módulo de Movimientos y conectarla con la API.
+
+**Hecho:**
+- Creación del servicio de comunicación con la API de Movimientos.
+- Implementación del formulario para registrar y editar ingresos y gastos.
+- Implementación de la eliminación de movimientos con confirmación.
+- Incorporación de filtros por tipo, categoría y rango de fechas.
+- Validaciones de los campos del formulario y manejo de mensajes de confirmación y error.
+- Integración con el almacén reactivo para publicar los cambios realizados en los movimientos.
+- Adaptación de la interfaz al diseño existente de Norte.
+- Verificación del registro y edición de movimientos desde la aplicación.
+- Ejecución de lint sin errores ni advertencias y compilación de producción exitosa.
+
+**Paradigma evidenciado:** programación orientada a eventos en MovimientosPagina.jsx mediante los manejadores onClick, onChange y onSubmit, que permiten responder a las acciones del usuario.
+
+**Decisiones:** reutilizar los componentes, estilos, cliente HTTP y almacén reactivo existentes. Se utilizó ChatGPT como apoyo durante la implementación y revisión del código.
+
+**Desvíos del documento:** ninguno identificado.
+
+**Problemas encontrados:** advertencia de Vite por el tamaño del archivo JavaScript generado, sin afectar la compilación.
+
+**Pendiente:** completar las verificaciones funcionales restantes y realizar la integración con dev mediante Pull Request.
+
+
+### 2026-12-04 · Jessica Marín Céspedes · Movimientos · `feature/modulo-movimientos`
+
 **Pedido:** desarrollar el backend del módulo de Movimientos, siguiendo la arquitectura y las reglas establecidas por el equipo.
 
 **Hecho:**
