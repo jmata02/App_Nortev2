@@ -57,6 +57,17 @@ hacer los arreglos pendientes para dejar el código listo para el Avance 2.
   `MovimientosPagina.jsx` y `MetasPagina.jsx`.
 - Nota que faltaba del PR #10: `FilaMovimiento.jsx` recibió la prop opcional `formato` (por defecto
   `formatearColones`), para que Movimientos muestre decimales; el Dashboard usa el formato por defecto.
+- **Revisión contra la propuesta del Avance 1:** están los 5 módulos con API y pantalla, los tipos
+  de deuda (tarjeta, préstamo, mensualidad, suscripción, otro) y sus estados (al día, pendiente,
+  atrasado), las alertas de presupuesto, las 3 gráficas del Dashboard, `Usuario` con comportamiento,
+  versiones fijadas (`global.json`, `.nvmrc`) y la instalación en el README.
+- **Prueba de punta a punta contra el API y la web en Docker:** crear, filtrar y editar movimientos;
+  monto negativo y categoría de otro tipo → 400; presupuesto al 90,91 % → `CercaDelLimite`; 5 pagos
+  simultáneos a una deuda → 1 guardado (201) y 4 rechazados (409), saldo correcto; desactivar y
+  reactivar; meta completada con un aporte; los 3 reportes 200; sin token → 401. En la web,
+  registrar un gasto desde el formulario cambió el menú de "2 alertas" a "3 alertas" sin recargar
+  (reactivo). Las 6 páginas cargan sin errores y ninguna se desborda en celular (375 px). Los
+  datos de prueba se borraron después de la base local.
 - `CHANGELOG.md`: números de PR en Movimientos (#10) y Metas (#11), entrada del PR #9 (Deudas) y de
   estos arreglos.
 - Pruebas nuevas: `TransaccionFlujoPruebas.cs` y `MetaAhorroFlujoPruebas.cs` (82 casos, con los fakes
