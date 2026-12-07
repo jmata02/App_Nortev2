@@ -34,6 +34,38 @@ se hizo, quién lo hizo, qué decisiones se tomaron y qué falta. También alime
 
 <!-- ENTRADAS -->
 
+### 2026-12-04 · Jurgen (con Claude) · Revisión del PR #8 (Presupuestos) y changelog · `chore/changelog-presupuestos`
+
+**Pedido:** validar el PR de Mauricio (`feature/modulo-presupuestos`) con el agente
+verificador antes de aprobarlo, y después agregar su entrada al CHANGELOG.
+
+**Hecho:**
+- Verificación del PR #8 con `verificador-integracion`: sin bloqueantes; compila sin
+  advertencias, 149/149 pruebas, `has-pending-model-changes` sin cambios, lint y build web
+  limpios, sin secretos ni archivos prohibidos, reglas de CLAUDE.md cumplidas.
+- Prueba en el navegador con la cuenta de prueba local: definir un presupuesto actualiza la
+  lista sola; al publicar un gasto con `TIPOS_CAMBIO.GASTO`, la barra pasa a 110 %, el menú
+  muestra la alerta y la alerta del Dashboard llega por el flujo reactivo. Los reportes del
+  Dashboard siguen funcionando.
+- No se encontraron errores, así que no se modificó la rama de Mauricio. Jurgen aprobó e
+  integró el PR.
+- `CHANGELOG.md`: entradas del PR #7 (pruebas de prioridad alta) y del PR #8 (Presupuestos).
+
+**Paradigma evidenciado:** reactivo (Mauricio) queda funcionando y verificado: es el segundo
+paradigma completo para el Avance 2, junto con el funcional.
+
+**Decisiones:** ninguna nueva.
+
+**Desvíos del documento:** ninguno.
+
+**Problemas encontrados:** al probar, un cambio publicado con `tipo: 'Movimiento'` no movió la
+lista: es lo esperado, porque el filtro solo deja pasar los `TIPOS_CAMBIO` definidos. Hay que
+avisarle a Jessica que use las constantes. Observaciones menores para Mauricio: su nombre en git
+("MauricioPrendasRoldanFidelitas") y commits más pequeños.
+
+**Pendiente:** revisar el PR de Carlos (`feature/modulo-deudas`). Datos de prueba locales: un
+presupuesto y un gasto de diciembre en la cuenta de prueba (solo en la base de Jurgen).
+
 ### 2026-12-01 · Mauricio (con Claude) · Presupuestos y capa reactiva · `feature/modulo-presupuestos`
 
 **Pedido:** construir el módulo Presupuestos de punta a punta (backend, pruebas y web) y
