@@ -12,6 +12,45 @@ Registro de cambios por módulo. Agreguen su entrada arriba al cerrar cada Pull 
 - Integración orientada a eventos con el almacén reactivo.
 - Seis casos de prueba para la entidad Transaccion.
 
+## [2026-12-04] — PR #8: Presupuestos y capa reactiva (Mauricio)
+
+### Agregado
+- **Presupuestos (backend)**: `Presupuesto` con comportamiento (`PorcentajeUsado`, `EstaExcedido`
+  y estado `Normal` / `CercaDelLimite` / `Excedido`), `IPresupuestoDA` / `PresupuestoDA`,
+  `PresupuestoFlujo` y `PresupuestosController` con `[Authorize]`, registrados en
+  `ModuloPresupuestos`. Dinero en `decimal` con redondeo `AwayFromZero`; conflictos → 409.
+- **Paradigma reactivo** en `src/reactivo/almacenFinanciero.js`: `TIPOS_CAMBIO`,
+  `ACCIONES_CAMBIO` y los flujos derivados `cambiosQueAfectanPresupuestos$` (`filter`),
+  `historialCambios$` (`scan`), `presupuestosDelMes$`, `alertasPresupuesto$` y
+  `cantidadAlertas$`. `publicarCambio` y `cambiosFinancieros$` mantienen su forma.
+- **Web**: `presupuestosApi.js`; página de Presupuestos con formulario (eventos) y lista
+  suscrita al flujo, que se actualiza sola.
+- **Dashboard**: la alerta de presupuesto ahora es real (llega por `alertasPresupuesto$`).
+- **Menú**: contador de alertas en "Presupuestos" (también en el `aria-label`).
+- 35 pruebas nuevas (entidad, flujo y concurrencia); 149 en total.
+- Evidencia del paradigma reactivo en `docs/EVIDENCIA_PARADIGMAS.md`.
+
+### Endpoints expuestos (con `[Authorize]`)
+- `GET /api/presupuestos?anio=&mes=` — presupuestos del mes con lo gastado, porcentaje y estado.
+- `PUT /api/presupuestos` — define o cambia el límite de una categoría en un mes (400 si no es válido).
+
+### Para el grupo
+- Para que Presupuestos y el Dashboard se actualicen solos, publiquen con las constantes:
+  `publicarCambio({ tipo: TIPOS_CAMBIO.GASTO, accion: ACCIONES_CAMBIO.CREADO, categoriaId, fecha })`.
+  Un `tipo` escrito a mano que no esté en `TIPOS_CAMBIO` se ignora.
+- No requiere migración.
+
+## [2026-11-27] — PR #7: Pruebas de prioridad alta (Jurgen)
+
+### Agregado
+- 31 pruebas nuevas (89 en total): "hoy" en UTC (la noche del 30/11 en Costa Rica ya es
+  diciembre), enero contra diciembre del año anterior, dos registros simultáneos con el mismo
+  correo (uno termina en conflicto), consultas del resumen pedidas en paralelo, filtrado por
+  usuario en todos los reportes, redondeo `AwayFromZero` positivo y negativo, céntimos exactos,
+  límites de `ReglaMontoPositivo` y bordes de `PeriodoMensual`.
+- Fakes para concurrencia: `UsuarioDASimultaneoFake` y `ReporteDAParaleloFake`; `RelojFijo`
+  acepta zona horaria.
+
 ## [2026-11-27] — PR #6: Contraste y accesibilidad del tema (Jurgen)
 
 ### Modificado
