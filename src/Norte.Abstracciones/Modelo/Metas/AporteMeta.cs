@@ -22,7 +22,7 @@ public class AporteMeta
         if (monto <= 0m || monto > 9999999999999999.99m ||
             decimal.Round(monto, 2) != monto)
             throw new ReglaNegocioException(
-                "El aporte debe ser mayor que cero y tener como m·ximo dos decimales.");
+                "El aporte debe ser mayor que cero y tener como m√°ximo dos decimales.");
 
         if (fecha == default)
             throw new ReglaNegocioException("La fecha del aporte es obligatoria.");

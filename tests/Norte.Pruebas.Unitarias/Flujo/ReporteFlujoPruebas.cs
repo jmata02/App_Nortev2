@@ -24,15 +24,14 @@ public class ReporteFlujoPruebas
     }
 
     private void Agregar(Guid usuarioId, TipoMovimiento tipo, decimal monto, int mes) =>
-        _reporteDA.Transacciones.Add(new Transaccion
-        {
-            Id = Guid.NewGuid(),
-            UsuarioId = usuarioId,
-            CategoriaId = Comida.Id,
-            Tipo = tipo,
-            Monto = monto,
-            Fecha = new DateOnly(2026, mes, 5),
-        });
+    _reporteDA.Transacciones.Add(Transaccion.Crear(
+        usuarioId,
+        Comida.Id,
+        tipo,
+        monto,
+        new DateOnly(2026, mes, 5),
+        null,
+        DateTime.UtcNow));
 
     [Fact]
     public async Task ObtenerResumenAsync_SinPeriodo_UsaElMesActualYComparaConElAnterior()

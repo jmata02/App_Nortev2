@@ -34,6 +34,28 @@ se hizo, quién lo hizo, qué decisiones se tomaron y qué falta. También alime
 
 <!-- ENTRADAS -->
 
+### 2026-12-07 · Jurgen (con Claude) · Integrar Movimientos y `dev` en Metas · `feature/modulo-metas`
+
+**Pedido:** GitHub no dejaba hacer merge del PR de Metas por conflictos con `dev` y con Movimientos.
+
+**Hecho:**
+- Se trajo `feature/modulo-movimientos` (que ya incluye `dev`) a la rama de Metas, porque Metas se
+  creó a partir de Movimientos y el PR de Metas debe entrar después del de Movimientos.
+- Conflictos solo de documentación: `CHANGELOG.md` y `docs/BITACORA.md` (se conservaron todas las
+  entradas) y `docs/EVIDENCIA_PARADIGMAS.md` (las filas de orientado a objetos y de eventos se
+  unieron en una sola fila por paradigma con la evidencia de Movimientos y de Metas).
+- `AporteMeta.cs` estaba guardado en Latin-1 y el mensaje mostraba "m�ximo": se guardó en UTF-8.
+
+**Paradigma evidenciado:** ninguno nuevo (integración).
+
+**Decisiones:** orden de merge en GitHub: primero Movimientos, después Metas, ambos con base `dev`.
+
+**Desvíos del documento:** ninguno.
+
+**Problemas encontrados:** ninguno de código; compilación, pruebas, lint y build verificados.
+
+**Pendiente:** pruebas de `MetaAhorroFlujo` (las hace Jurgen en el paso de arreglos finales).
+
 ### 2026-12-04 · Jessica Marín Céspedes · Metas de ahorro · `feature/modulo-metas`
 
 **Pedido:** implementar la interfaz web del módulo de Metas de ahorro y su integración con la API.
@@ -80,6 +102,109 @@ se hizo, quién lo hizo, qué decisiones se tomaron y qué falta. También alime
 **Problemas encontrados:** ninguno documentado.
 
 **Pendiente:** implementar la interfaz web, comprobar el registro de aportes en PostgreSQL y verificar la integración con el almacén reactivo.
+
+### 2026-12-07 · Jurgen (con Claude) · Integrar `dev` en Movimientos · `feature/modulo-movimientos`
+
+**Pedido:** GitHub no dejaba hacer merge del PR de Movimientos por conflictos.
+
+**Hecho:** se trajo `dev` (PR #8 Presupuestos y PR #12 changelog) a la rama de Jessica. Los
+conflictos eran solo de documentación (`CHANGELOG.md` y `docs/BITACORA.md`: las dos ramas
+agregaban su entrada arriba); se conservaron todas las entradas. Sin conflictos de código.
+
+**Paradigma evidenciado:** ninguno (integración).
+
+**Decisiones:** Jurgen resolvió los conflictos en la rama de Jessica para no atrasar la entrega.
+
+**Desvíos del documento:** ninguno.
+
+**Problemas encontrados:** ninguno más allá de los conflictos de documentación.
+
+**Pendiente:** pruebas de `TransaccionFlujo` (las hace Jurgen en el paso de arreglos finales).
+
+### 2026-12-04 · Jessica Marín Céspedes · Movimientos · `feature/modulo-movimientos`
+
+**Pedido:** implementar la interfaz del módulo de Movimientos y conectarla con la API.
+
+**Hecho:**
+- Creación del servicio de comunicación con la API de Movimientos.
+- Implementación del formulario para registrar y editar ingresos y gastos.
+- Implementación de la eliminación de movimientos con confirmación.
+- Incorporación de filtros por tipo, categoría y rango de fechas.
+- Validaciones de los campos del formulario y manejo de mensajes de confirmación y error.
+- Integración con el almacén reactivo para publicar los cambios realizados en los movimientos.
+- Adaptación de la interfaz al diseño existente de Norte.
+- Verificación del registro y edición de movimientos desde la aplicación.
+- Ejecución de lint sin errores ni advertencias y compilación de producción exitosa.
+- Actualización del CHANGELOG y de la tabla de evidencia de los paradigmas orientado a objetos y orientado a eventos.
+
+**Paradigma evidenciado:** programación orientada a eventos en MovimientosPagina.jsx mediante los manejadores onClick, onChange y onSubmit, que permiten responder a las acciones del usuario.
+
+**Decisiones:** reutilizar los componentes, estilos, cliente HTTP y almacén reactivo existentes. Se utilizó ChatGPT como apoyo durante la implementación y revisión del código.
+
+**Desvíos del documento:** ninguno identificado.
+
+**Problemas encontrados:** advertencia de Vite por el tamaño del archivo JavaScript generado, sin afectar la compilación.
+
+**Pendiente:** completar las verificaciones funcionales restantes y realizar la integración con dev mediante Pull Request.
+
+
+### 2026-12-04 · Jessica Marín Céspedes · Movimientos · `feature/modulo-movimientos`
+
+**Pedido:** desarrollar el backend del módulo de Movimientos, siguiendo la arquitectura y las reglas establecidas por el equipo.
+
+**Hecho:**
+- Configuración del entorno local con Docker y actualización de la rama con los cambios de dev.
+- Encapsulamiento de la entidad Transaccion mediante los métodos Crear y Editar.
+- Creación de DTOs e interfaces para el módulo.
+- Implementación de TransaccionDA y TransaccionFlujo para registrar, consultar, editar y eliminar movimientos.
+- Validación de montos, fechas y tipos de categoría.
+- Creación de MovimientosController y registro de dependencias en ModuloMovimientos.
+- Adaptación de las pruebas existentes de Reportes y Presupuestos al encapsulamiento de Transaccion.
+- Incorporación de seis casos de prueba para la entidad Transaccion.
+- Verificación de los cuatro endpoints de Movimientos en Swagger.
+
+**Paradigma evidenciado:** programación orientada a objetos en Transaccion.cs mediante encapsulamiento, propiedades con setters privados y métodos que controlan la creación y modificación de la entidad.
+
+**Decisiones:** mantener la arquitectura existente, reutilizar las reglas de negocio del proyecto y filtrar las consultas por el usuario autenticado. Se utilizó ChatGPT como apoyo durante el desarrollo y la revisión del código.
+
+**Desvíos del documento:** ninguno.
+
+**Problemas encontrados:** configuración inicial de Docker y WSL. Se resolvió mediante la instalación de los componentes requeridos.
+
+**Pendiente:** conectar la interfaz de Movimientos con la API, incorporar los manejadores de eventos, integrar la publicación de cambios financieros y realizar las pruebas funcionales.
+
+
+### 2026-12-04 · Jurgen (con Claude) · Revisión del PR #8 (Presupuestos) y changelog · `chore/changelog-presupuestos`
+
+**Pedido:** validar el PR de Mauricio (`feature/modulo-presupuestos`) con el agente
+verificador antes de aprobarlo, y después agregar su entrada al CHANGELOG.
+
+**Hecho:**
+- Verificación del PR #8 con `verificador-integracion`: sin bloqueantes; compila sin
+  advertencias, 149/149 pruebas, `has-pending-model-changes` sin cambios, lint y build web
+  limpios, sin secretos ni archivos prohibidos, reglas de CLAUDE.md cumplidas.
+- Prueba en el navegador con la cuenta de prueba local: definir un presupuesto actualiza la
+  lista sola; al publicar un gasto con `TIPOS_CAMBIO.GASTO`, la barra pasa a 110 %, el menú
+  muestra la alerta y la alerta del Dashboard llega por el flujo reactivo. Los reportes del
+  Dashboard siguen funcionando.
+- No se encontraron errores, así que no se modificó la rama de Mauricio. Jurgen aprobó e
+  integró el PR.
+- `CHANGELOG.md`: entradas del PR #7 (pruebas de prioridad alta) y del PR #8 (Presupuestos).
+
+**Paradigma evidenciado:** reactivo (Mauricio) queda funcionando y verificado: es el segundo
+paradigma completo para el Avance 2, junto con el funcional.
+
+**Decisiones:** ninguna nueva.
+
+**Desvíos del documento:** ninguno.
+
+**Problemas encontrados:** al probar, un cambio publicado con `tipo: 'Movimiento'` no movió la
+lista: es lo esperado, porque el filtro solo deja pasar los `TIPOS_CAMBIO` definidos. Hay que
+avisarle a Jessica que use las constantes. Observaciones menores para Mauricio: su nombre en git
+("MauricioPrendasRoldanFidelitas") y commits más pequeños.
+
+**Pendiente:** revisar el PR de Carlos (`feature/modulo-deudas`). Datos de prueba locales: un
+presupuesto y un gasto de diciembre en la cuenta de prueba (solo en la base de Jurgen).
 
 ### 2026-12-01 · Mauricio (con Claude) · Presupuestos y capa reactiva · `feature/modulo-presupuestos`
 
