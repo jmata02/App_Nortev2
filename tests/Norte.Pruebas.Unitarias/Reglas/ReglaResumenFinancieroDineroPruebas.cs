@@ -16,14 +16,15 @@ public class ReglaResumenFinancieroDineroPruebas
     private static readonly PeriodoMensual Noviembre = PeriodoMensual.Crear(2026, 11);
     private readonly ReglaResumenFinanciero _regla = new();
 
-    private static Transaccion Movimiento(TipoMovimiento tipo, decimal monto, DateOnly fecha, Guid? categoriaId = null) => new()
-    {
-        Id = Guid.NewGuid(),
-        CategoriaId = categoriaId ?? Guid.Empty,
-        Tipo = tipo,
-        Monto = monto,
-        Fecha = fecha,
-    };
+    private static Transaccion Movimiento(TipoMovimiento tipo, decimal monto, DateOnly fecha, Guid? categoriaId = null) =>
+    Transaccion.Crear(
+        Guid.NewGuid(),
+        categoriaId ?? Guid.NewGuid(),
+        tipo,
+        monto,
+        fecha,
+        null,
+        DateTime.UtcNow);
 
     public static TheoryData<decimal, decimal, decimal> CasosDeRedondeo => new()
     {

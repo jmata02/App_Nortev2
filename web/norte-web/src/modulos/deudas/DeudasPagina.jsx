@@ -3,7 +3,7 @@ import { listarCategorias } from '../../api/categoriasApi.js'
 import { desactivarDeuda, listarDeudas, reactivarDeuda } from '../../api/deudasApi.js'
 import { BarraProgreso, Chip } from '../../componentes/Indicadores.jsx'
 import Panel from '../../componentes/Panel.jsx'
-import { publicarCambio } from '../../reactivo/almacenFinanciero.js'
+import { ACCIONES_CAMBIO, publicarCambio, TIPOS_CAMBIO } from '../../reactivo/almacenFinanciero.js'
 import { formatearColones } from '../../utilidades/formato.js'
 import Confirmacion from './Confirmacion.jsx'
 import { formatearFecha } from './fechas.js'
@@ -134,11 +134,11 @@ export default function DeudasPagina() {
   // Después de un cambio se reemplaza la tarjeta con la deuda que devolvió el servidor, se pide la
   // lista de nuevo y se publica el cambio en el flujo reactivo: le llega a quien esté suscrito
   // (hoy, el Dashboard cuando está en pantalla), sin que esta página sepa quién escucha.
-  const aplicarCambio = (deudaActualizada, tipo) => {
+  const aplicarCambio = (deudaActualizada, accion) => {
     setDeudas((actuales) => actuales.map((d) => (d.id === deudaActualizada.id ? deudaActualizada : d)))
     setAccion(null)
     recargar()
-    publicarCambio({ tipo, deudaId: deudaActualizada.id })
+    publicarCambio({ tipo: TIPOS_CAMBIO.DEUDA, accion, deudaId: deudaActualizada.id })
   }
 
   // Si algo falla (por ejemplo un 409 porque llegó un pago o el cargo automático), se cierra la
@@ -154,7 +154,7 @@ export default function DeudasPagina() {
       const actualizada = activar
         ? await reactivarDeuda(deuda.id, deuda.version)
         : await desactivarDeuda(deuda.id, deuda.version)
-      aplicarCambio(actualizada, activar ? 'deuda-reactivada' : 'deuda-desactivada')
+      aplicarCambio(actualizada, activar ? ACCIONES_CAMBIO.REACTIVADO : ACCIONES_CAMBIO.DESACTIVADO)
     } catch (e) {
       manejarFallo(e.message)
     }
@@ -164,7 +164,7 @@ export default function DeudasPagina() {
     setCreando(false)
     if (!verActivas) setVerActivas(true) // la deuda nueva está activa
     recargar()
-    publicarCambio({ tipo: 'deuda-creada' })
+    publicarCambio({ tipo: TIPOS_CAMBIO.DEUDA, accion: ACCIONES_CAMBIO.CREADO })
   }
 
   return (
@@ -347,7 +347,7 @@ export default function DeudasPagina() {
               {deuda.esActiva && tieneSaldo && estaAbierta(deuda.id, 'pago') && (
                 <FormularioPago
                   deuda={deuda}
-                  alPagar={(actualizada) => aplicarCambio(actualizada, 'pago-deuda')}
+                  alPagar={(actualizada) => aplicarCambio(actualizada, ACCIONES_CAMBIO.PAGADO)}
                   alFallar={recargar}
                   alCancelar={() => setAccion(null)}
                 />
@@ -357,7 +357,7 @@ export default function DeudasPagina() {
                 <div className="formulario-pago">
                   <FormularioDeuda
                     deuda={deuda}
-                    alGuardar={(actualizada) => aplicarCambio(actualizada, 'deuda-editada')}
+                    alGuardar={(actualizada) => aplicarCambio(actualizada, ACCIONES_CAMBIO.EDITADO)}
                     alFallar={manejarFallo}
                     alCancelar={() => setAccion(null)}
                   />

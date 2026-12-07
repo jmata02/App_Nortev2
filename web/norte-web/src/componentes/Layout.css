@@ -155,6 +155,27 @@
   box-shadow: var(--brillo-marca);
 }
 
+/* Contador de alertas de presupuesto (lo alimenta cantidadAlertas$). */
+.enlace__alertas {
+  margin-left: auto;
+  margin-right: 1rem;
+  min-width: 1.3rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  /* La variante -texto da contraste suficiente con letra blanca. */
+  background: var(--color-alerta-texto);
+  color: var(--color-sobre-tornasol);
+  font-style: normal;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.enlace.active .enlace__alertas {
+  background: var(--color-sobre-tornasol);
+  color: var(--color-alerta-texto);
+}
+
 .enlace.active::before {
   content: '';
   position: absolute;
@@ -283,6 +304,17 @@
 
   .enlace.active::before {
     display: none;
+  }
+
+  /* En el celular el contador queda sobre la esquina del ícono. */
+  .enlace__alertas {
+    position: absolute;
+    top: 0.1rem;
+    right: 0.1rem;
+    margin: 0;
+    min-width: 1rem;
+    padding: 0 0.25rem;
+    font-size: 0.62rem;
   }
 
   .menu__pie {

@@ -34,6 +34,36 @@ se hizo, quién lo hizo, qué decisiones se tomaron y qué falta. También alime
 
 <!-- ENTRADAS -->
 
+### 2026-12-07 · Jurgen (con Claude) · Integrar Metas, Movimientos y `dev` en Deudas; migración · `feature/modulo-deudas`
+
+**Pedido:** dejar el PR de Deudas listo para merge después de los de Movimientos y Metas.
+
+**Hecho:**
+- Se trajo `feature/modulo-metas` (que ya incluye Movimientos y `dev`) a la rama de Deudas, para
+  que el orden de merge sea Movimientos → Metas → Deudas sin volver a tener conflictos.
+- Conflictos solo de documentación: en `docs/BITACORA.md` se conservaron todas las entradas; en
+  `docs/EVIDENCIA_PARADIGMAS.md` la tabla quedó con una fila por paradigma (la de concurrente de
+  Carlos, la de eventos de Jessica y la de reactivo de Mauricio) y se conservaron las secciones
+  Concurrente y Reactivo.
+- Migración `20261207171401_DeudasCategoriaYActivacion` (la genera Jurgen, riesgo 5): agrega a
+  `deudas` la columna `CategoriaId` (opcional, índice y llave foránea a `categorias` con
+  `Restrict`) y `EsActiva` (`true` por defecto, así las deudas que ya existían quedan activas).
+- `DeudasPagina.jsx` ahora publica sus cambios con `TIPOS_CAMBIO.DEUDA` y `ACCIONES_CAMBIO`
+  en vez de textos escritos a mano (`'deuda-creada'`, `'pago-deuda'`…). Para eso se agregaron a
+  `ACCIONES_CAMBIO` en `almacenFinanciero.js` las acciones `PAGADO`, `DESACTIVADO` y `REACTIVADO`.
+  Ningún suscriptor filtraba por los textos viejos, así que no cambia el comportamiento.
+
+**Paradigma evidenciado:** reactivo (contrato común de `publicarCambio`) y concurrente (sin cambios).
+
+**Decisiones:** orden de merge en GitHub: Movimientos, Metas y por último Deudas, los tres con base `dev`.
+
+**Desvíos del documento:** ninguno nuevo. Las columnas nuevas de Deudas ya estaban registradas por Carlos.
+
+**Problemas encontrados:** ninguno. Migración aplicada a la base local, `has-pending-model-changes`
+sin cambios, 282/282 pruebas, lint 0 avisos, `npm run build` y `dotnet build` sin errores.
+
+**Pendiente:** al hacer merge, cada integrante corre `docker compose run --rm migraciones database update ...`.
+
 ### 2026-12-04 · Carlos (con Claude) · Deudas y pagos recurrentes · `feature/modulo-deudas`
 
 #### Segunda parte: categorías, edición, desactivación, historial y filtros
@@ -425,6 +455,270 @@ está en la migración `Inicial` y en el snapshot).
   `DeudaDA.GuardarPagoAsync` es la que evita un 409 falso en cada pago. Para no depender de ella,
   conviene `Property(p => p.Id).ValueGeneratedNever()` en `PagoDeudaConfiguracion`; eso cambia el
   snapshot, así que requiere migración y queda a decisión de Jurgen.
+
+### 2026-12-07 · Jurgen (con Claude) · Integrar Movimientos y `dev` en Metas · `feature/modulo-metas`
+
+**Pedido:** GitHub no dejaba hacer merge del PR de Metas por conflictos con `dev` y con Movimientos.
+
+**Hecho:**
+- Se trajo `feature/modulo-movimientos` (que ya incluye `dev`) a la rama de Metas, porque Metas se
+  creó a partir de Movimientos y el PR de Metas debe entrar después del de Movimientos.
+- Conflictos solo de documentación: `CHANGELOG.md` y `docs/BITACORA.md` (se conservaron todas las
+  entradas) y `docs/EVIDENCIA_PARADIGMAS.md` (las filas de orientado a objetos y de eventos se
+  unieron en una sola fila por paradigma con la evidencia de Movimientos y de Metas).
+- `AporteMeta.cs` estaba guardado en Latin-1 y el mensaje mostraba "m�ximo": se guardó en UTF-8.
+
+**Paradigma evidenciado:** ninguno nuevo (integración).
+
+**Decisiones:** orden de merge en GitHub: primero Movimientos, después Metas, ambos con base `dev`.
+
+**Desvíos del documento:** ninguno.
+
+**Problemas encontrados:** ninguno de código; compilación, pruebas, lint y build verificados.
+
+**Pendiente:** pruebas de `MetaAhorroFlujo` (las hace Jurgen en el paso de arreglos finales).
+
+### 2026-12-04 · Jessica Marín Céspedes · Metas de ahorro · `feature/modulo-metas`
+
+**Pedido:** implementar la interfaz web del módulo de Metas de ahorro y su integración con la API.
+
+**Hecho:**
+- Implementación del registro, edición y eliminación de metas de ahorro.
+- Incorporación del formulario para registrar aportes.
+- Visualización del monto ahorrado, monto objetivo y porcentaje de avance.
+- Identificación de metas completadas.
+- Incorporación del historial de aportes.
+- Integración con el almacén reactivo para notificar y recibir cambios financieros.
+- Adaptación de la interfaz al diseño Norte tornasol.
+- Verificación funcional y compilación del frontend.
+
+**Paradigma evidenciado:** programación orientada a eventos mediante los manejadores onClick, onChange y onSubmit de MetasPagina.jsx.
+
+**Decisiones:** reutilizar los componentes y estilos existentes, mantener los cálculos en el backend y presentar el historial de aportes dentro de cada tarjeta.
+
+**Desvíos del documento:** ninguno identificado.
+
+**Problemas encontrados:** ninguno documentado.
+
+**Pendiente:** revisión e integración del módulo mediante Pull Request.
+
+### 2026-12-04 · Jessica Marín Céspedes · Metas de ahorro · `feature/modulo-metas`
+
+**Pedido:** desarrollar el backend del módulo de Metas de ahorro.
+
+**Hecho:**
+- Encapsulamiento de las entidades MetaAhorro y AporteMeta.
+- Implementación de los métodos para registrar aportes, calcular el monto ahorrado, el porcentaje de avance y determinar si una meta está completada.
+- Creación de DTOs e interfaces.
+- Implementación del acceso a datos, flujo de negocio y controlador de Metas.
+- Validación de montos y protección contra modificaciones simultáneas mediante concurrencia optimista.
+- Ajuste del conteo de metas en curso para el Dashboard.
+- Incorporación de 15 casos de prueba para MetaAhorro.
+
+**Paradigma evidenciado:** programación orientada a objetos en MetaAhorro.cs y AporteMeta.cs mediante encapsulamiento, métodos de comportamiento y validaciones.
+
+**Decisiones:** reutilizar la arquitectura existente y realizar los cálculos financieros en el backend. Se permite superar el monto objetivo y se considera completada una meta cuando alcanza o supera dicho monto. Se utilizó Claude como apoyo durante la revisión del codigo.
+
+**Desvíos del documento:** ninguno identificado.
+
+**Problemas encontrados:** ninguno documentado.
+
+**Pendiente:** implementar la interfaz web, comprobar el registro de aportes en PostgreSQL y verificar la integración con el almacén reactivo.
+
+### 2026-12-07 · Jurgen (con Claude) · Integrar `dev` en Movimientos · `feature/modulo-movimientos`
+
+**Pedido:** GitHub no dejaba hacer merge del PR de Movimientos por conflictos.
+
+**Hecho:** se trajo `dev` (PR #8 Presupuestos y PR #12 changelog) a la rama de Jessica. Los
+conflictos eran solo de documentación (`CHANGELOG.md` y `docs/BITACORA.md`: las dos ramas
+agregaban su entrada arriba); se conservaron todas las entradas. Sin conflictos de código.
+
+**Paradigma evidenciado:** ninguno (integración).
+
+**Decisiones:** Jurgen resolvió los conflictos en la rama de Jessica para no atrasar la entrega.
+
+**Desvíos del documento:** ninguno.
+
+**Problemas encontrados:** ninguno más allá de los conflictos de documentación.
+
+**Pendiente:** pruebas de `TransaccionFlujo` (las hace Jurgen en el paso de arreglos finales).
+
+### 2026-12-04 · Jessica Marín Céspedes · Movimientos · `feature/modulo-movimientos`
+
+**Pedido:** implementar la interfaz del módulo de Movimientos y conectarla con la API.
+
+**Hecho:**
+- Creación del servicio de comunicación con la API de Movimientos.
+- Implementación del formulario para registrar y editar ingresos y gastos.
+- Implementación de la eliminación de movimientos con confirmación.
+- Incorporación de filtros por tipo, categoría y rango de fechas.
+- Validaciones de los campos del formulario y manejo de mensajes de confirmación y error.
+- Integración con el almacén reactivo para publicar los cambios realizados en los movimientos.
+- Adaptación de la interfaz al diseño existente de Norte.
+- Verificación del registro y edición de movimientos desde la aplicación.
+- Ejecución de lint sin errores ni advertencias y compilación de producción exitosa.
+- Actualización del CHANGELOG y de la tabla de evidencia de los paradigmas orientado a objetos y orientado a eventos.
+
+**Paradigma evidenciado:** programación orientada a eventos en MovimientosPagina.jsx mediante los manejadores onClick, onChange y onSubmit, que permiten responder a las acciones del usuario.
+
+**Decisiones:** reutilizar los componentes, estilos, cliente HTTP y almacén reactivo existentes. Se utilizó ChatGPT como apoyo durante la implementación y revisión del código.
+
+**Desvíos del documento:** ninguno identificado.
+
+**Problemas encontrados:** advertencia de Vite por el tamaño del archivo JavaScript generado, sin afectar la compilación.
+
+**Pendiente:** completar las verificaciones funcionales restantes y realizar la integración con dev mediante Pull Request.
+
+
+### 2026-12-04 · Jessica Marín Céspedes · Movimientos · `feature/modulo-movimientos`
+
+**Pedido:** desarrollar el backend del módulo de Movimientos, siguiendo la arquitectura y las reglas establecidas por el equipo.
+
+**Hecho:**
+- Configuración del entorno local con Docker y actualización de la rama con los cambios de dev.
+- Encapsulamiento de la entidad Transaccion mediante los métodos Crear y Editar.
+- Creación de DTOs e interfaces para el módulo.
+- Implementación de TransaccionDA y TransaccionFlujo para registrar, consultar, editar y eliminar movimientos.
+- Validación de montos, fechas y tipos de categoría.
+- Creación de MovimientosController y registro de dependencias en ModuloMovimientos.
+- Adaptación de las pruebas existentes de Reportes y Presupuestos al encapsulamiento de Transaccion.
+- Incorporación de seis casos de prueba para la entidad Transaccion.
+- Verificación de los cuatro endpoints de Movimientos en Swagger.
+
+**Paradigma evidenciado:** programación orientada a objetos en Transaccion.cs mediante encapsulamiento, propiedades con setters privados y métodos que controlan la creación y modificación de la entidad.
+
+**Decisiones:** mantener la arquitectura existente, reutilizar las reglas de negocio del proyecto y filtrar las consultas por el usuario autenticado. Se utilizó ChatGPT como apoyo durante el desarrollo y la revisión del código.
+
+**Desvíos del documento:** ninguno.
+
+**Problemas encontrados:** configuración inicial de Docker y WSL. Se resolvió mediante la instalación de los componentes requeridos.
+
+**Pendiente:** conectar la interfaz de Movimientos con la API, incorporar los manejadores de eventos, integrar la publicación de cambios financieros y realizar las pruebas funcionales.
+
+
+### 2026-12-04 · Jurgen (con Claude) · Revisión del PR #8 (Presupuestos) y changelog · `chore/changelog-presupuestos`
+
+**Pedido:** validar el PR de Mauricio (`feature/modulo-presupuestos`) con el agente
+verificador antes de aprobarlo, y después agregar su entrada al CHANGELOG.
+
+**Hecho:**
+- Verificación del PR #8 con `verificador-integracion`: sin bloqueantes; compila sin
+  advertencias, 149/149 pruebas, `has-pending-model-changes` sin cambios, lint y build web
+  limpios, sin secretos ni archivos prohibidos, reglas de CLAUDE.md cumplidas.
+- Prueba en el navegador con la cuenta de prueba local: definir un presupuesto actualiza la
+  lista sola; al publicar un gasto con `TIPOS_CAMBIO.GASTO`, la barra pasa a 110 %, el menú
+  muestra la alerta y la alerta del Dashboard llega por el flujo reactivo. Los reportes del
+  Dashboard siguen funcionando.
+- No se encontraron errores, así que no se modificó la rama de Mauricio. Jurgen aprobó e
+  integró el PR.
+- `CHANGELOG.md`: entradas del PR #7 (pruebas de prioridad alta) y del PR #8 (Presupuestos).
+
+**Paradigma evidenciado:** reactivo (Mauricio) queda funcionando y verificado: es el segundo
+paradigma completo para el Avance 2, junto con el funcional.
+
+**Decisiones:** ninguna nueva.
+
+**Desvíos del documento:** ninguno.
+
+**Problemas encontrados:** al probar, un cambio publicado con `tipo: 'Movimiento'` no movió la
+lista: es lo esperado, porque el filtro solo deja pasar los `TIPOS_CAMBIO` definidos. Hay que
+avisarle a Jessica que use las constantes. Observaciones menores para Mauricio: su nombre en git
+("MauricioPrendasRoldanFidelitas") y commits más pequeños.
+
+**Pendiente:** revisar el PR de Carlos (`feature/modulo-deudas`). Datos de prueba locales: un
+presupuesto y un gasto de diciembre en la cuenta de prueba (solo en la base de Jurgen).
+
+### 2026-12-01 · Mauricio (con Claude) · Presupuestos y capa reactiva · `feature/modulo-presupuestos`
+
+**Pedido:** construir el módulo Presupuestos de punta a punta (backend, pruebas y web) y
+completar la capa reactiva de la web (`almacenFinanciero.js`), que era solo un esqueleto y es
+lo más urgente para el Avance 2. Conectar la alerta del Dashboard al flujo de alertas.
+
+**Hecho:**
+- `Modelo/Presupuestos/Presupuesto.cs`: setters privados, fábrica `Crear`, `CambiarLimite`
+  (límite > 0 y máximo 2 decimales), `PorcentajeUsado` (2 decimales, AwayFromZero),
+  `EstaExcedido` y `CalcularEstado`. Nuevo enum `EstadoPresupuesto` (Normal, CercaDelLimite,
+  Excedido), calculado, no se guarda.
+- DTOs `DefinirPresupuestoSolicitudDto` (DataAnnotations) y `PresupuestoRespuestaDto`;
+  interfaces `IPresupuestoDA`, `IPresupuestoFlujo`, `IPresupuestosController`.
+- `Norte.DA/PresupuestoDA.cs`: todo filtrado por `UsuarioId`; índice único (23505) y `xmin`
+  (`DbUpdateConcurrencyException`) se traducen a `ConflictoException` (409).
+- `Norte.Flujo/PresupuestoFlujo.cs`: `ListarDelMesAsync` (3 consultas con `Task.WhenAll`) y
+  `DefinirAsync` (crea o cambia el límite; valida monto, que la categoría exista y sea de gasto).
+- `Norte.Api/Controllers/PresupuestosController.cs` con `[Authorize]`:
+  `GET /api/presupuestos?anio=&mes=` y `PUT /api/presupuestos`. Registro en
+  `ModuloPresupuestos.cs` (sin tocar `Program.cs`).
+- Pruebas: `Modelo/PresupuestoPruebas.cs`, `Flujo/PresupuestoFlujoPruebas.cs`,
+  `Flujo/PresupuestoConcurrenciaPruebas.cs`, fakes `PresupuestoDAFake` y
+  `PresupuestoDASimultaneoFake`. 60 pruebas nuevas, 149 en total.
+- Web: `api/presupuestosApi.js`; `reactivo/almacenFinanciero.js` con `TIPOS_CAMBIO`,
+  `ACCIONES_CAMBIO`, `ESTADOS_PRESUPUESTO`, `cambiosQueAfectanPresupuestos$`,
+  `historialCambios$`, `presupuestosDelMes$`, `recargarPresupuestos`, `alertasPresupuesto$`,
+  `cantidadAlertas$` y `window.__norte` solo en desarrollo; `PresupuestosPagina.jsx` conectada
+  al API y al flujo (sin datos de ejemplo ni `AvisoVistaPrevia`) con formulario
+  "Definir presupuesto"; `Presupuestos.css`.
+- Dashboard (con permiso de Jurgen): `DashboardPagina.jsx` muestra las alertas reales con
+  `useObservable(alertasPresupuesto$)`; se quitó `alertaEjemplo` de `datosEjemplo.js`; estilo
+  `.alerta--pendiente` en `Dashboard.css`. La suscripción de Jurgen con `debounceTime` no se tocó.
+- Menú compartido: `Layout.jsx`/`Layout.css` con un contador de alertas (`cantidadAlertas$`) y
+  `recargarPresupuestos()` al cambiar de página.
+- `docs/EVIDENCIA_PARADIGMAS.md`: fila y sección "Reactivo" con módulo, problema, tecnología,
+  fragmento de `presupuestosDelMes$`/`alertasPresupuesto$`, la frontera con eventos en
+  `manejarEnvio`, la prueba manual y las frases para la defensa.
+
+**Paradigma evidenciado:** reactivo en `web/norte-web/src/reactivo/almacenFinanciero.js`
+(`presupuestosDelMes$`: filter, debounceTime, merge, startWith, switchMap, catchError,
+shareReplay; `alertasPresupuesto$`: map; `historialCambios$`: scan; `cantidadAlertas$`:
+distinctUntilChanged), con suscriptores en `PresupuestosPagina.jsx`, `DashboardPagina.jsx` y
+`Layout.jsx`. Frontera con el orientado a eventos en `PresupuestosPagina.jsx` → `manejarEnvio`:
+después de guardar llama a `publicarCambio` y NO actualiza su lista a mano. De apoyo: POO en
+`Presupuesto.cs`, funcional reutilizado (`ReglaResumenFinanciero.CalcularGastoPorCategoria`) y
+concurrente (`Task.WhenAll` en `PresupuestoFlujo.ListarDelMesAsync`, `xmin` en `PresupuestoDA`).
+
+**Decisiones:**
+- "Cerca del límite" desde el 80 % (inclusivo, con el porcentaje redondeado que ve el usuario);
+  justo el 100 % todavía es CercaDelLimite; Excedido solo si lo gastado supera el límite.
+- `PUT /api/presupuestos` crea o actualiza (upsert). Año y mes opcionales y juntos; sin ellos
+  el API usa el mes actual en UTC, para que la web no calcule el mes con la hora local.
+- Lo gastado se calcula reutilizando `IReporteDA` e `IReglaResumenFinanciero` de Jurgen (avisado).
+- El cambio publicado es `{ tipo, accion, categoriaId, fecha? }` **sin monto**: la web no
+  calcula dinero, quien escucha vuelve a pedir los números al API. Jessica debe publicar así
+  desde Movimientos usando `TIPOS_CAMBIO` y `ACCIONES_CAMBIO`.
+- `shareReplay({ refCount: true })` para que al cerrar sesión no quede la lista de otro usuario.
+- Si dos solicitudes crean el mismo presupuesto a la vez, la segunda recibe 409 a propósito
+  (el índice único la detiene); no se reintenta.
+- Se tocaron `DashboardPagina.jsx` y `datosEjemplo.js` (módulo de Jurgen, aprobado por él) y
+  `Layout.jsx`/`Layout.css` (compartidos).
+
+**Desvíos del documento:** ninguno. El documento dice "alertar cuando se acerque o supere el
+límite" sin dar un número; el 80 % es decisión del integrante.
+
+**Problemas encontrados:**
+- El `git` de devkitPro (primero en el PATH) falla con SSL al hablar con GitHub; se usa el de
+  `C:\Program Files\Git\cmd`.
+- El revisor detectó que, con el menú siempre suscrito, `shareReplay` podía mostrar datos viejos
+  al navegar; se resolvió con `recargarPresupuestos()` (merge) al cambiar de página.
+- El revisor detectó que la entidad aceptaba límites con 3 decimales; ahora los rechaza.
+
+**Verificación:** `dotnet build` 0/0; 149/149 pruebas en Windows y en Docker;
+`has-pending-model-changes` → sin cambios; lint y build de la web limpios en Docker. En el
+navegador (usuario de prueba, gastos insertados por SQL porque Movimientos aún no tiene API):
+un cambio publicado desde la consola movió la barra de Alimentación de 65,33 % a 85,33 % sin
+recargar; 3 cambios seguidos → 1 petición (debounceTime); un ingreso → 0 peticiones (filter);
+el formulario crea el presupuesto y la página se entera por el flujo; con el Dashboard abierto
+apareció sola la alerta de Salud y el contador del menú pasó de 3 a 4; otra cuenta no ve la
+caché de la anterior; navegar trae datos frescos. 4 PUT simultáneos dejaron un solo registro.
+
+**Pendiente:**
+- No requiere migración. Sugerencia para Jurgen (opcional, requiere migración): un CHECK
+  `MontoLimite > 0` en la tabla `presupuestos`.
+- Jessica: publicar `publicarCambio(...)` desde Movimientos al crear, editar o eliminar.
+- La capa reactiva se probó a mano (la web no tiene corredor de pruebas); si el grupo aprueba
+  vitest, agregar pruebas de RxJS con `TestScheduler`.
+- La traducción real de 23505 y `xmin` a 409 no tiene prueba automática (necesita PostgreSQL).
+- Los montos se muestran sin céntimos (`formatearColones` es compartido): decidir en grupo.
+- Para Jurgen: el signo "−" del balance negativo del Dashboard queda en otra línea.
+- Al cerrar el PR: entrada en `CHANGELOG.md`.
 
 ### 2026-11-27 · Jurgen (con Claude) · Pruebas de prioridad alta · `chore/pruebas-prioridad-alta`
 
