@@ -34,6 +34,75 @@ se hizo, quién lo hizo, qué decisiones se tomaron y qué falta. También alime
 
 <!-- ENTRADAS -->
 
+### 2026-12-07 · Jurgen (con Claude) · Integrar Movimientos y `dev` en Metas · `feature/modulo-metas`
+
+**Pedido:** GitHub no dejaba hacer merge del PR de Metas por conflictos con `dev` y con Movimientos.
+
+**Hecho:**
+- Se trajo `feature/modulo-movimientos` (que ya incluye `dev`) a la rama de Metas, porque Metas se
+  creó a partir de Movimientos y el PR de Metas debe entrar después del de Movimientos.
+- Conflictos solo de documentación: `CHANGELOG.md` y `docs/BITACORA.md` (se conservaron todas las
+  entradas) y `docs/EVIDENCIA_PARADIGMAS.md` (las filas de orientado a objetos y de eventos se
+  unieron en una sola fila por paradigma con la evidencia de Movimientos y de Metas).
+- `AporteMeta.cs` estaba guardado en Latin-1 y el mensaje mostraba "m�ximo": se guardó en UTF-8.
+
+**Paradigma evidenciado:** ninguno nuevo (integración).
+
+**Decisiones:** orden de merge en GitHub: primero Movimientos, después Metas, ambos con base `dev`.
+
+**Desvíos del documento:** ninguno.
+
+**Problemas encontrados:** ninguno de código; compilación, pruebas, lint y build verificados.
+
+**Pendiente:** pruebas de `MetaAhorroFlujo` (las hace Jurgen en el paso de arreglos finales).
+
+### 2026-12-04 · Jessica Marín Céspedes · Metas de ahorro · `feature/modulo-metas`
+
+**Pedido:** implementar la interfaz web del módulo de Metas de ahorro y su integración con la API.
+
+**Hecho:**
+- Implementación del registro, edición y eliminación de metas de ahorro.
+- Incorporación del formulario para registrar aportes.
+- Visualización del monto ahorrado, monto objetivo y porcentaje de avance.
+- Identificación de metas completadas.
+- Incorporación del historial de aportes.
+- Integración con el almacén reactivo para notificar y recibir cambios financieros.
+- Adaptación de la interfaz al diseño Norte tornasol.
+- Verificación funcional y compilación del frontend.
+
+**Paradigma evidenciado:** programación orientada a eventos mediante los manejadores onClick, onChange y onSubmit de MetasPagina.jsx.
+
+**Decisiones:** reutilizar los componentes y estilos existentes, mantener los cálculos en el backend y presentar el historial de aportes dentro de cada tarjeta.
+
+**Desvíos del documento:** ninguno identificado.
+
+**Problemas encontrados:** ninguno documentado.
+
+**Pendiente:** revisión e integración del módulo mediante Pull Request.
+
+### 2026-12-04 · Jessica Marín Céspedes · Metas de ahorro · `feature/modulo-metas`
+
+**Pedido:** desarrollar el backend del módulo de Metas de ahorro.
+
+**Hecho:**
+- Encapsulamiento de las entidades MetaAhorro y AporteMeta.
+- Implementación de los métodos para registrar aportes, calcular el monto ahorrado, el porcentaje de avance y determinar si una meta está completada.
+- Creación de DTOs e interfaces.
+- Implementación del acceso a datos, flujo de negocio y controlador de Metas.
+- Validación de montos y protección contra modificaciones simultáneas mediante concurrencia optimista.
+- Ajuste del conteo de metas en curso para el Dashboard.
+- Incorporación de 15 casos de prueba para MetaAhorro.
+
+**Paradigma evidenciado:** programación orientada a objetos en MetaAhorro.cs y AporteMeta.cs mediante encapsulamiento, métodos de comportamiento y validaciones.
+
+**Decisiones:** reutilizar la arquitectura existente y realizar los cálculos financieros en el backend. Se permite superar el monto objetivo y se considera completada una meta cuando alcanza o supera dicho monto. Se utilizó Claude como apoyo durante la revisión del codigo.
+
+**Desvíos del documento:** ninguno identificado.
+
+**Problemas encontrados:** ninguno documentado.
+
+**Pendiente:** implementar la interfaz web, comprobar el registro de aportes en PostgreSQL y verificar la integración con el almacén reactivo.
+
 ### 2026-12-07 · Jurgen (con Claude) · Integrar `dev` en Movimientos · `feature/modulo-movimientos`
 
 **Pedido:** GitHub no dejaba hacer merge del PR de Movimientos por conflictos.

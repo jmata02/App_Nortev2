@@ -2,6 +2,27 @@
 
 Registro de cambios por módulo. Agreguen su entrada arriba al cerrar cada Pull Request.
 
+## [2026-12-04] — Módulo de Metas de ahorro (Jessica)
+
+### Agregado
+- Registro, consulta, edición y eliminación de metas de ahorro.
+- Registro e historial de aportes.
+- Cálculo del monto ahorrado y porcentaje de avance.
+- Identificación de metas completadas.
+- Encapsulamiento de MetaAhorro y AporteMeta.
+- Protección mediante concurrencia optimista.
+- Integración con el almacén reactivo.
+- Ajuste del conteo de metas en curso del Dashboard.
+- Pruebas unitarias de la entidad MetaAhorro.
+- Interfaz integrada con el diseño Norte tornasol.
+
+### Endpoints expuestos
+- `GET /api/metas`
+- `POST /api/metas`
+- `PUT /api/metas/{id}`
+- `POST /api/metas/{id}/aportes`
+- `DELETE /api/metas/{id}`
+
 
 ## [2026-12-04] — Módulo de Movimientos (Jessica)
 
