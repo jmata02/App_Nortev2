@@ -42,6 +42,10 @@ export const ACCIONES_CAMBIO = Object.freeze({
   EDITADO: 'editado',
   ELIMINADO: 'eliminado',
   DEFINIDO: 'definido',
+  // Deudas: se registró un pago, o la deuda se desactivó o se reactivó.
+  PAGADO: 'pagado',
+  DESACTIVADO: 'desactivado',
+  REACTIVADO: 'reactivado',
 })
 
 /** Estados que manda el API en PresupuestoRespuestaDto.estado. */
@@ -60,8 +64,9 @@ const cambios$ = new Subject()
  *
  * @param {{
  *   tipo: 'Gasto'|'Ingreso'|'Presupuesto'|'Meta'|'Deuda',
- *   accion: 'creado'|'editado'|'eliminado'|'definido',
- *   categoriaId: string,
+ *   accion: 'creado'|'editado'|'eliminado'|'definido'|'pagado'|'desactivado'|'reactivado',
+ *   categoriaId?: string,
+ *   deudaId?: string,
  *   fecha?: string
  * }} cambio Usar TIPOS_CAMBIO y ACCIONES_CAMBIO. Ejemplo desde Movimientos:
  *   publicarCambio({ tipo: TIPOS_CAMBIO.GASTO, accion: ACCIONES_CAMBIO.CREADO, categoriaId, fecha })

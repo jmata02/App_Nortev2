@@ -22,6 +22,9 @@
     <ProjectReference Include="..\..\src\Norte.Abstracciones\Norte.Abstracciones.csproj" />
     <ProjectReference Include="..\..\src\Norte.Reglas\Norte.Reglas.csproj" />
     <ProjectReference Include="..\..\src\Norte.Flujo\Norte.Flujo.csproj" />
+    <ProjectReference Include="..\..\src\Norte.Servicios\Norte.Servicios.csproj" />
+    <!-- Para probar controllers y el filtro que traduce excepciones a 404/400/409. -->
+    <ProjectReference Include="..\..\src\Norte.Api\Norte.Api.csproj" />
   </ItemGroup>
 
 </Project>

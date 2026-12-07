@@ -34,6 +34,428 @@ se hizo, quién lo hizo, qué decisiones se tomaron y qué falta. También alime
 
 <!-- ENTRADAS -->
 
+### 2026-12-07 · Jurgen (con Claude) · Integrar Metas, Movimientos y `dev` en Deudas; migración · `feature/modulo-deudas`
+
+**Pedido:** dejar el PR de Deudas listo para merge después de los de Movimientos y Metas.
+
+**Hecho:**
+- Se trajo `feature/modulo-metas` (que ya incluye Movimientos y `dev`) a la rama de Deudas, para
+  que el orden de merge sea Movimientos → Metas → Deudas sin volver a tener conflictos.
+- Conflictos solo de documentación: en `docs/BITACORA.md` se conservaron todas las entradas; en
+  `docs/EVIDENCIA_PARADIGMAS.md` la tabla quedó con una fila por paradigma (la de concurrente de
+  Carlos, la de eventos de Jessica y la de reactivo de Mauricio) y se conservaron las secciones
+  Concurrente y Reactivo.
+- Migración `20261207171401_DeudasCategoriaYActivacion` (la genera Jurgen, riesgo 5): agrega a
+  `deudas` la columna `CategoriaId` (opcional, índice y llave foránea a `categorias` con
+  `Restrict`) y `EsActiva` (`true` por defecto, así las deudas que ya existían quedan activas).
+- `DeudasPagina.jsx` ahora publica sus cambios con `TIPOS_CAMBIO.DEUDA` y `ACCIONES_CAMBIO`
+  en vez de textos escritos a mano (`'deuda-creada'`, `'pago-deuda'`…). Para eso se agregaron a
+  `ACCIONES_CAMBIO` en `almacenFinanciero.js` las acciones `PAGADO`, `DESACTIVADO` y `REACTIVADO`.
+  Ningún suscriptor filtraba por los textos viejos, así que no cambia el comportamiento.
+
+**Paradigma evidenciado:** reactivo (contrato común de `publicarCambio`) y concurrente (sin cambios).
+
+**Decisiones:** orden de merge en GitHub: Movimientos, Metas y por último Deudas, los tres con base `dev`.
+
+**Desvíos del documento:** ninguno nuevo. Las columnas nuevas de Deudas ya estaban registradas por Carlos.
+
+**Problemas encontrados:** ninguno. Migración aplicada a la base local, `has-pending-model-changes`
+sin cambios, 282/282 pruebas, lint 0 avisos, `npm run build` y `dotnet build` sin errores.
+
+**Pendiente:** al hacer merge, cada integrante corre `docker compose run --rm migraciones database update ...`.
+
+### 2026-12-04 · Carlos (con Claude) · Deudas y pagos recurrentes · `feature/modulo-deudas`
+
+#### Segunda parte: categorías, edición, desactivación, historial y filtros
+
+**Pedido:** categoría de gasto en cada deuda, editar deudas (`PUT /api/deudas/{id}`) con
+concurrencia optimista, y desactivar/reactivar sin perder historial. Carlos aprobó el plan y el
+cambio en `ReporteDA.ContarDeudasActivasAsync` (módulo de Jurgen) para excluir las inactivas.
+Después: probar contra PostgreSQL sin generar la migración; historial de pagos por deuda y
+filtros de la lista (plan aprobado); revisar que todo el API de Deudas funcione en la web; y
+quitar el "Recargue" de los mensajes de 409.
+
+**Hecho:**
+- Categoría: `Deuda.CategoriaId` (`Guid?`, setter privado; `Deuda.Crear` la exige),
+  `DeudaConfiguracion` con llave foránea nullable a `categorias` y `OnDelete(Restrict)`.
+  `DeudaSolicitudDto.CategoriaId` obligatoria; `DeudaRespuestaDto` trae `CategoriaId` y
+  `CategoriaNombre` (null = "Sin categoría"). `DeudaFlujo` recibe `ICategoriaDA` y rechaza con 400
+  una categoría inexistente o de ingreso; al listar pone los nombres con una sola consulta al
+  catálogo. Pruebas: `CategoriasPrueba` (fakes) y 7 casos nuevos en `DeudaPruebas` y
+  `DeudaFlujoPruebas`.
+- Edición: `Deuda.Editar(..., hoy)` valida igual que `Crear` (reglas comunes en `ValidarDatos`),
+  rechaza un total menor que lo pagado en el período (`MontoTotal - MontoPendiente`) y que una
+  recurrente quede vencida; recalcula el saldo como total nuevo − pagado y no toca el historial.
+  `PUT /api/deudas/{id}` con `DeudaEdicionDto` (incluye `Version`); `DeudaRespuestaDto` ahora
+  devuelve `Version`. Concurrencia optimista en dos capas: `DeudaFlujo.ValidarVersion` compara la
+  versión que vio la web (409 si la deuda cambió con el formulario abierto) y
+  `DeudaDA.GuardarCambiosAsync` guarda con `xmin` (409 si un pago o el cargo automático entra
+  entre la lectura y el guardado). `ObtenerParaPagarAsync` pasa a llamarse
+  `ObtenerParaModificarAsync`. Pruebas: 5 de la entidad, 5 del Flujo (versión distinta, deuda de
+  otro usuario → 404, total menor que lo pagado, categoría de ingreso) y edición contra pago
+  simultáneo con `Task.WhenAll` en `DeudaConcurrenciaPruebas` (`DeudaDASimultaneoFake` ganó
+  `GuardarCambiosAsync`).
+- Desactivar y reactivar: `Deuda.EsActiva` (setter privado) con `Desactivar()` y `Reactivar(hoy)`.
+  Una inactiva no admite pagos ni edición (400, `ValidarQueEsteActiva`) y `RenovarHasta` no le
+  genera cargos. `Reactivar` de una recurrente vencida avanza el vencimiento mes a mes hasta hoy o
+  después **sin** llamar a `RegistrarPago` (no cobra los meses en pausa) y repone el saldo; una no
+  recurrente queda como estaba. `POST /api/deudas/{id}/desactivar` y `/reactivar` con
+  `VersionSolicitudDto` (409 si la versión no coincide); `GET /api/deudas?activas=false` lista las
+  inactivas (por defecto, activas); `DeudaRespuestaDto.EsActiva`. `PagoRecurrenteDA` filtra
+  `EsActiva` en `ListarPorRenovarAsync` y `RenovarAsync`. `DeudaConfiguracion`:
+  `HasDefaultValue(true).HasSentinel(true)` para que EF sí envíe `false`.
+- Con permiso de Carlos (módulo de Jurgen): `ReporteDA.ContarDeudasActivasAsync` excluye las
+  inactivas (`&& d.EsActiva`). No tiene prueba unitaria porque `ReporteDA` solo se prueba contra la
+  base.
+- Pruebas: 10 de la entidad (incluye reactivar tras 4 meses sin pagos automáticos y vencimiento
+  que cae hoy), 6 del Flujo (pago a inactiva, 409 por versión, otra persona → 404, filtro
+  activas/inactivas) y `GenerarPagosDelDiaAsync_IgnoraLasDeudasInactivas` con el nuevo
+  `PagoRecurrenteDAEnMemoriaFake`, que lista a propósito también las inactivas para demostrar que
+  la entidad sola no les cobra. Total: 194 pruebas en verde.
+- Web: `deudasApi.js` con `listarDeudas(activas)`, `actualizarDeuda`, `desactivarDeuda` y
+  `reactivarDeuda` (envían `version`). `FormularioDeuda` sirve para crear y editar: selector de
+  categoría con `listarCategorias('Gasto')`; al editar, `cambiosEntre` arma la lista "campo: antes →
+  después" y solo el clic en Confirmar llama al API (sin cambios no se envía nada). Nuevo
+  `Confirmacion.jsx` para editar, desactivar y reactivar (la de reactivar explica que no se cobran
+  los meses en pausa y que, si el nuevo vencimiento es hoy, el cargo llega en menos de una hora).
+  `DeudasPagina`: filtros Activas/Inactivas, categoría o "Sin categoría" en cada tarjeta, tarjeta
+  inactiva con borde punteado y chip "Inactiva"; ante un error (409 incluido) cierra la acción,
+  recarga y muestra el mensaje del API; `publicarCambio` tras editar, desactivar y reactivar.
+  Lint (0 advertencias) y build en Docker sin errores.
+- Revisión (`revisor`) y correcciones: `Deuda.Editar` rechaza (400) editar una recurrente con
+  un vencimiento ya pasado que la tarea todavía no cobró, para no perder ese cargo (vencer hoy sí
+  se permite); `EditarAsync` busca la deuda (404) antes de validar la categoría; el comentario de
+  `CategoriaId` ya no dice que los pagos la "heredan" (se sabe por su deuda); la tarjeta inactiva
+  atenúa solo la barra (el texto conserva el contraste AA); `Confirmacion` usa `useId`,
+  `role="group"` y pone el foco en Cancelar; `cambiosEntre` compara la categoría por id; el error
+  al cargar categorías ya no se borra al escribir; comentario de `IReporteDA.ContarDeudasActivasAsync`
+  actualizado. 196 pruebas en verde; lint y build web sin errores.
+- `docs/EVIDENCIA_PARADIGMAS.md` (Concurrente): edición con `Version` + `xmin` y su prueba con
+  `Task.WhenAll`.
+- Prueba contra PostgreSQL (Docker) sin generar migración (regla de riesgo 5, decidido con
+  Carlos): se agregaron a mano, solo en la base local, `CategoriaId uuid NULL` con FK `RESTRICT` e
+  índice y `EsActiva boolean NOT NULL DEFAULT true`, y se quitaron al terminar. Las 9 deudas que ya
+  existían quedaron activas y sin categoría. Resultados (script con `urllib` + `psql`, todo OK):
+  categoría de ingreso o ausente → 400; crear → 201 con `categoriaNombre`; editar → 200 y la
+  `version` devuelta cambia (`RETURNING xmin`) y sirve para un segundo PUT sin recargar; versión
+  vieja → 409; total menor que lo pagado → 400; total 2000 con 300 pagados → pendiente 1700 e
+  historial intacto; deuda inexistente → 404; 5 rondas de edición y pago simultáneos: 4 con un 409
+  y una donde el pago entró después de la edición, y en todas saldo = total − suma de pagos;
+  desactivar con versión vieja → 409; desactivar → el Dashboard (`ReporteDA.ContarDeudasActivasAsync`)
+  baja de 1 a 0 y vuelve a 1 al reactivar; pago y edición a una inactiva → 400; `?activas=false`
+  la lista y la lista por defecto no; reactivar una no recurrente la deja igual; reactivar una
+  recurrente vencida desde el 2026-08-26 la pasa al 2026-12-26 con saldo completo y **0** pagos;
+  editar una recurrente con cargo pendiente → 400. Tarea en segundo plano (al reiniciar el API):
+  la recurrente activa vencida el 2026-10-25 recibió 2 pagos automáticos y pasó al 2026-12-25; la
+  inactiva con la misma fecha quedó sin pagos y sin cambios.
+- Historial de pagos (pedido adicional, plan aprobado por Carlos): `GET /api/deudas/{id}/pagos`
+  devuelve `PagoRespuestaDto(Id, Monto, Fecha, EsAutomatico)` del más reciente al más antiguo.
+  `DeudaDA.ListarPagosAsync` confirma con `AsNoTracking` que la deuda es del usuario (si no,
+  `null` → 404 en `DeudaFlujo.ListarPagosAsync`) y desempata por `Id` los pagos del mismo día
+  porque `PagoDeuda` no guarda la hora (el orden es estable, no cronológico dentro del día).
+  Funciona con deudas inactivas. Sin cambios al modelo. Pruebas: orden, lista vacía, deuda ajena
+  → 404, pago automático contra manual e historial de una inactiva (201 en verde).
+- Historial en la web: `listarPagos` en `deudasApi.js`; `HistorialPagos.jsx` con estados de
+  cargando, error, "sin pagos" y la lista, con el origen escrito ("Automático" / "Manual").
+  Botón "Ver historial" / "Ocultar historial" en cada tarjeta (también inactivas), con
+  `aria-expanded` y `aria-controls`; los abiertos se guardan en un `Set` aparte de la acción
+  abierta, y el componente se monta con `key={deuda.version}`, así que se recarga solo cuando un
+  pago cambia la deuda.
+- Filtros de la lista (solo web, sobre lo ya cargado): estado (el `estado` que calcula el API),
+  categoría (las de gasto de `listarCategorias('Gasto')` más "Sin categoría") y tipo, combinables
+  entre sí y con Activas/Inactivas (`cumpleFiltros` + `useMemo`). Manejadores
+  `manejarCambioFiltroLista` (onChange) y `manejarClicLimpiar` (onClick) comentados como paradigma
+  orientado a eventos. "Limpiar filtros" y mensaje "Ninguna deuda coincide con los filtros"
+  distinto de "no tiene deudas". Los filtros viven en el estado de la página: no se pierden al
+  recargar tras pagar, editar o desactivar. Rejilla `auto-fit` (una columna en celular), solo
+  tokens. En la vista Inactivas el filtro de estado usa el estado del API aunque la tarjeta diga
+  "Inactiva" (opción aprobada en el plan).
+- Prueba del historial y los filtros contra PostgreSQL (otra vez con columnas temporales, quitadas
+  al terminar) y en el navegador: historial en orden, pagos automáticos de la tarea marcados
+  "Automático", deuda de otro usuario o inexistente → 404, sin token → 401, historial de una
+  inactiva visible; con el historial abierto, un pago de ₡25 apareció solo en la lista; filtros
+  tipo + "Sin categoría", edición con confirmación ("Categoría: Sin categoría → Suscripciones", foco
+  en Cancelar) y los filtros se mantuvieron tras guardar; categoría sin coincidencias muestra
+  "Ninguna deuda coincide…" y se mantuvo al pasar a Inactivas; vista de celular correcta. Al
+  quitar y volver a poner las columnas, la recurrente "Gimnasio" volvió a quedar activa (DEFAULT
+  true) y la tarea le registró 2 cargos: efecto de la prueba, no del código.
+- Revisión (`revisor`) del historial y los filtros, aplicada: si falla `listarCategorias`, el
+  filtro usa las categorías de las deudas cargadas en vez de quedar vacío en silencio;
+  `HistorialPagos` sin `aria-live` en el contenedor, con un resumen corto `role="status"` ("3 pagos…")
+  y el error aparte; al cambiar entre Activas/Inactivas se cierran los historiales;
+  `aria-controls` solo cuando el historial está abierto; comentarios corregidos (`key={deuda.version}`
+  recarga ante cualquier cambio de la deuda; el desempate del fake puede diferir del de
+  PostgreSQL). 201 pruebas en verde; lint y build web sin errores.
+- Revisión de cobertura API → web (`/implementar-modulo Deudas`): los 7 endpoints de
+  `DeudasController` tienen su función en `deudasApi.js` y un componente que la usa (`listarDeudas`,
+  `crearDeuda`, `actualizarDeuda`, `desactivarDeuda`, `reactivarDeuda`, `listarPagos`,
+  `registrarPago`), y los 14 campos de `DeudaRespuestaDto`/`PagoRespuestaDto` se muestran o se
+  usan. Prueba en el navegador (columnas temporales, quitadas al terminar) de lo que faltaba:
+  crear con validaciones de la web (nombre, categoría) y con categoría visible en la tarjeta;
+  409 al confirmar una edición después de un pago hecho desde otra pestaña (aviso del API, lista
+  recargada con el saldo nuevo y la edición sin guardar); desactivar (desaparece de Activas, en
+  Inactivas solo "Ver historial" y "Reactivar") y reactivar con sus textos de confirmación; pago
+  mayor que el saldo → mensaje del API; fecha de pago futura → aviso de la web. Sin huecos: no se
+  cambió código.
+- Mensajes de 409 de Deudas (`DeudaDA.GuardarPagoAsync`, `DeudaDA.GuardarCambiosAsync`,
+  `DeudaFlujo.ValidarVersion`): ya no piden "Recargue", porque la web recarga sola después del
+  error; ahora dicen que el cambio no se guardó y que revise los datos actuales. El fragmento de
+  `GuardarPagoAsync` en `docs/EVIDENCIA_PARADIGMAS.md` se actualizó igual. El mensaje genérico de
+  `ExcepcionesFiltro` (compartido) no se tocó.
+- `/evidencia-paradigma Concurrente`: en `docs/EVIDENCIA_PARADIGMAS.md`, la fila de la tabla
+  suma `GuardarCambiosAsync` y `DeudaFlujo.ValidarVersion`; la sección agrega un cuarto fragmento
+  (versión en el Flujo + `xmin` en el DA al editar), el porqué de las dos capas (la edición dura
+  minutos; bloquear la fila frenaría pagos y cargos), los resultados contra PostgreSQL y el
+  navegador, y una segunda pregunta probable ("¿para qué comparar la `Version` si ya está
+  `xmin`?"). Los cuatro fragmentos se verificaron línea por línea contra el código actual.
+
+**Paradigma evidenciado:**
+- Orientado a objetos: `Deuda.Editar`, `Desactivar`, `Reactivar`, `ValidarQueEsteActiva` y
+  `ValidarDatos` (`src/Norte.Abstracciones/Modelo/Deudas/Deuda.cs`), con setters privados.
+- Concurrente: `DeudaFlujo.ValidarVersion` y `DeudaDA.GuardarCambiosAsync` (versión + `xmin` → 409);
+  prueba `EditarAsync_EdicionYPagoSimultaneos_UnoSeGuardaYElOtroTerminaEnConflicto` con
+  `Task.WhenAll`; filtro `EsActiva` en `PagoRecurrenteDA`. Registrado en
+  `docs/EVIDENCIA_PARADIGMAS.md`.
+- Orientado a eventos: `FormularioDeuda.manejarEnvio`/`manejarConfirmar`,
+  `Confirmacion.manejarConfirmar`, `DeudasPagina.manejarClicAccion`, `manejarClicHistorial`,
+  `manejarCambioFiltroLista` y `manejarClicLimpiar`.
+- Reactivo: `publicarCambio` después de editar, desactivar y reactivar (lo escucha el Dashboard).
+
+**Decisiones:** categoría solo de gasto y del catálogo existente; `GET ?activas` (activas por
+defecto); concurrencia de la edición en dos capas (versión en el Flujo y `xmin` en el DA);
+reactivar no cobra meses en pausa; una recurrente con cargo pendiente no se edita hasta que la
+tarea la renueve (decisión ante el hallazgo del `revisor`); migración: probar con columnas
+temporales en la base local en vez de generarla (regla de riesgo 5, elegido por Carlos); filtros
+solo en la web sobre la lista cargada, y en Inactivas el filtro de estado usa el estado del API;
+historial con desempate por `Id` en pagos del mismo día (sin hora en el modelo).
+
+**Desvíos del documento:** categorías en deudas, edición, desactivación, historial de pagos y
+filtros de la lista amplían la propuesta del Avance 1 (pedido de Carlos); se avisa al grupo.
+
+**Problemas encontrados:** el `revisor` señaló que editar una recurrente con un cargo pendiente
+perdía ese cargo (corregido: 400) y que la opacidad de la tarjeta inactiva bajaba el contraste
+(corregido). Al quitar y volver a poner las columnas temporales, una recurrente inactiva quedó
+activa por el `DEFAULT true` y la tarea le registró 2 cargos (efecto de la prueba, no del código).
+`oxlint` marcó un `setState` dentro de un `useEffect` en `DeudasPagina` (se movió al manejador).
+
+**Pendiente:** **requiere migración** (Jurgen): columna `CategoriaId uuid NULL` en `deudas` con
+llave foránea a `categorias` (`ON DELETE RESTRICT`) y columna `EsActiva boolean NOT NULL
+DEFAULT true` (que `AddColumn` lleve `defaultValue: true`). Hasta entonces fallan
+`/api/deudas`, el Dashboard (`ContarDeudasActivasAsync`) y el ciclo de pagos recurrentes: **no
+hacer merge a `dev` sin la migración**. Ya se probó contra PostgreSQL con columnas temporales
+y en el navegador (ver Hecho); cuando exista la migración, repetir una prueba corta. Datos de
+prueba en la base local: usuarios `prueba.edicion.*` y `prueba.historial.*@norte.test`. Entrada
+en `CHANGELOG.md` al cerrar el PR. Pendiente con el grupo: "hoy" UTC en el API y local en la web (ahora afecta también editar y el texto de
+reactivar); la categoría todavía no llega a Presupuestos ni a los reportes.
+
+#### Primera parte: pagos recurrentes, prueba del 409 y web
+
+**Pedido:** `GeneradorPagosRecurrentesTarea` (`BackgroundService` + `PeriodicTimer`) y
+`ProcesadorPagosRecurrentes` en `Norte.Servicios`, según su README. Después: prueba con
+`Task.WhenAll` que mande pagos simultáneos y verifique el 409 (idea de
+`AutenticacionConcurrenciaPruebas`). Por último, en la web: página de deudas con datos del API y
+formulario de pago (Carlos aprobó incluir también el formulario de nueva deuda). Al cierre:
+documentar la evidencia del paradigma concurrente.
+
+**Hecho:**
+- `Deuda.RenovarHasta(hoy)`: para deudas recurrentes, por cada vencimiento ya llegado registra un
+  pago automático (`EsAutomatico = true`, fecha = vencimiento) por el saldo restante, mueve el
+  vencimiento un mes y repone el saldo. No genera pago si ya se pagó a mano; repetirlo el mismo día
+  no duplica.
+- `IPagoRecurrenteDA` / `Norte.DA/PagoRecurrenteDA.cs`: `ListarPorRenovarAsync(hoy)` y
+  `RenovarAsync(id, hoy)`, cada uno con su propio contexto de `IDbContextFactory`; guarda pagos y
+  deuda en un solo `SaveChanges` con `xmin`; si el usuario paga en ese instante devuelve 0 y el
+  siguiente ciclo reintenta.
+- `Norte.Servicios/ProcesadorPagosRecurrentes.cs`: renueva las deudas en paralelo con
+  `Task.WhenAll`, con un `SemaphoreSlim` de `MaximoEnParalelo = 8`, y devuelve los pagos generados.
+- `Norte.Servicios/GeneradorPagosRecurrentesTarea.cs`: `BackgroundService` con un ciclo al arrancar
+  y luego `PeriodicTimer` cada hora; cada ciclo crea su scope, toma "hoy" de `TimeProvider` (UTC),
+  registra en el log y atrapa errores para no detener la tarea.
+- Registro en `ModuloDeudas.cs` (`AddHostedService`); las pruebas ahora referencian `Norte.Servicios`.
+- Pruebas de la tarea (14): 8 de `RenovarHasta` (no recurrente, antes del vencimiento, el día
+  del vencimiento, pago parcial, ya pagada, tres períodos atrasados, dos veces el mismo día, fin de
+  mes), 5 del procesador con `PagoRecurrenteDAParaleloFake` (suma, sin deudas, paralelismo real,
+  tope de 8, cancelación) y 1 de la tarea (hoy en UTC con la noche de Costa Rica, un scope por ciclo,
+  un error no la detiene).
+- `DeudaFlujo.CrearAsync`: rechaza (400) una deuda recurrente con vencimiento anterior a hoy, para
+  que la tarea no genere un pago por cada mes atrasado; vencer hoy se permite. 3 pruebas nuevas
+  (recurrente vencida, recurrente que vence hoy, no recurrente vencida se guarda como atrasada);
+  156 en total, en verde.
+- Ajustes de la revisión: `src/Norte.Servicios/README.md` actualizado (ciclo al arrancar y cada
+  hora, procesador en paralelo) y comentario de la clase `Deuda` que ahora menciona `RenovarHasta`.
+- `tests/.../Api/DeudasConcurrenciaPruebas.cs`: los pagos simultáneos llegan al `DeudasController`
+  real (con `DeudaFlujo` y `DeudaDASimultaneoFake`) con `Task.WhenAll`, y cada excepción pasa por
+  `ExcepcionesFiltro`, así que se comprueba el código HTTP: 2 pagos → un 201 y un 409; 5 pagos → un
+  201 y cuatro 409; y `DbUpdateConcurrencyException` sin traducir también da 409. La prueba de
+  `Flujo/DeudaConcurrenciaPruebas` solo llegaba hasta la `ConflictoException`. Nuevo
+  `Fakes/UsuarioActualFake`; el proyecto de pruebas ahora referencia `Norte.Api`. 159 pruebas en
+  total, en verde.
+- Web (`web/norte-web/src`):
+  - `api/deudasApi.js`: `listarDeudas`, `crearDeuda` y `registrarPago`, todo por `clienteHttp.js`.
+  - `modulos/deudas/DeudasPagina.jsx`: se quitaron `DEUDAS_EJEMPLO` y el aviso de vista previa;
+    carga con `useEffect` (con recarga por `version`), estado vacío y mensaje de error. Cada tarjeta
+    muestra estado, tipo, "recurrente", barra de porcentaje pagado, saldo de total y vencimiento.
+    Tras un pago reemplaza la tarjeta con la deuda que devuelve el API (la web no calcula el saldo)
+    y llama a `publicarCambio`; si el pago falla (400 o 409) recarga la lista.
+  - `FormularioPago.jsx` y `FormularioDeuda.jsx`: manejadores `onChange`, `onSubmit` y `onClick`
+    con aviso temprano (monto con hasta dos decimales, fecha del pago no futura, recurrente no
+    vencida); el mensaje final lo da el API.
+  - `fechas.js` (fechas `AAAA-MM-DD` armadas en hora local para que no cambien de día),
+    `tiposDeuda.js` (nombres de `TipoDeuda`) y `Deudas.css` (solo variables de `tokens.css`).
+  - Ajustes de la revisión: `validaciones.js` (`esMontoValido`, antes duplicado); recarga de la lista
+    también tras un pago exitoso, para que una recarga vieja no pise el saldo nuevo; el formulario
+    de pago solo se muestra si la deuda tiene saldo; respaldo para un estado desconocido; texto
+    "Cargando deudas…" con `aria-busy`; `aria-invalid` del monto solo para errores del monto y
+    `aria-describedby` hacia el mensaje en el formulario de nueva deuda; aviso en la web de fecha
+    de pago futura (antes solo el `max` del campo); `aria-invalid` y ayuda enlazada en el campo
+    fecha; clases genéricas renombradas a `deudas__casilla` y `deudas__acciones` para no chocar
+    con otros módulos.
+  - `npm run lint` y `npm run build` sin errores ni advertencias (en Docker).
+  - Prueba en el navegador con un usuario de prueba local: estado vacío; recurrente con
+    vencimiento pasado → aviso; "Streaming" recurrente (Pendiente) y "Prestamo del carro" vencido
+    (Atrasado) creados; pago de 60000 sobre saldo de 50000 → mensaje del API; pago de 20000 →
+    "₡30 000 de ₡50 000" y barra al 40 %; vista móvil (375 px) correcta.
+- `docs/EVIDENCIA_PARADIGMAS.md`: fila y sección "Concurrente (Carlos)" con los cinco puntos del
+  enunciado (módulo, problema, tecnología, archivo y método, por qué), tres fragmentos copiados del
+  código (`GeneradorPagosRecurrentesTarea.ExecuteAsync`, `ProcesadorPagosRecurrentes.
+  GenerarPagosDelDiaAsync` y `DeudaDA.GuardarPagoAsync`; verificados línea por línea contra el
+  código actual), cómo se comprobó, frases para la defensa y una pregunta probable con respuesta.
+- Verificación en Docker (`docker compose restart api`): suscripción vencida desde el 04/10 → 3
+  pagos automáticos (04/10, 04/11, 04/12) y vencimiento 04/01/2027; mensualidad con pago manual de
+  3000 que vence hoy → pago automático de 15500; préstamo no recurrente vencido sin tocar
+  (Atrasado); segundo arranque → 0 pagos (idempotente).
+
+**Paradigma evidenciado:** concurrente: `GeneradorPagosRecurrentesTarea.ExecuteAsync`
+(`BackgroundService` + `PeriodicTimer`), `ProcesadorPagosRecurrentes.GenerarPagosDelDiaAsync`
+(`Task.WhenAll` + `SemaphoreSlim`) y `PagoRecurrenteDA` (`IDbContextFactory`, un contexto por tarea,
+`xmin`). Orientado a objetos: `Deuda.RenovarHasta`. Orientado a eventos (web):
+`FormularioPago.manejarEnvio`/`manejarCambio`, `FormularioDeuda.manejarEnvio`/`manejarCambio` y
+`DeudasPagina.manejarClicPagar`. Reactivo (conexión): `DeudasPagina.manejarPagoRegistrado` publica
+en `cambiosFinancieros$`. Ojo (señalado por el `revisor`): el único suscriptor hoy es el Dashboard,
+que es otra ruta y no está montado a la vez; el `Subject` no guarda el cambio, así que por ahora
+nadie lo recibe mientras se está en Deudas (el Dashboard se actualiza al volver porque recarga al
+montarse). Para que tenga efecto visible hace falta un suscriptor siempre montado; es de la capa
+reactiva (Mauricio) y se debe acordar con él.
+
+**Decisiones:** acordadas con Carlos: al vencer una deuda recurrente se registra un pago automático y
+se abre el período siguiente (como un cargo domiciliado); el temporizador corre cada hora más un
+ciclo al arrancar, porque el ciclo es idempotente y así detecta el cambio de día en menos de una
+hora. "Hoy" es UTC (regla del proyecto): en Costa Rica el cargo aparece desde las 6 p. m. del día
+anterior. `PagoRecurrenteDA` no filtra por usuario porque lo ejecuta el sistema, no una solicitud.
+Un vencimiento a fin de mes se ajusta con `AddMonths` (31/01 → 28/02 y luego 28/03).
+Consecuencia a explicar en la defensa (señalada por el `revisor`): una deuda recurrente nunca llega
+a "Atrasado", porque se paga sola al vencer; los tres estados aplican completos a las no
+recurrentes, y en las recurrentes "Pendiente" avisa del próximo cargo. Una recurrente creada hoy
+con vencimiento de hoy recibe su pago automático en menos de una hora. Carlos decidió rechazar las
+recurrentes que se registran ya vencidas (la validación va en el Flujo porque es quien conoce "hoy").
+
+**Desvíos del documento:** ninguno. El pago automático es solo un registro en Norte, no un pago real
+(la integración con bancos sigue fuera de alcance). El formulario de nueva deuda en la web, que no
+estaba en el pedido, está dentro de la propuesta ("Registrar tarjetas, préstamos…").
+
+**Problemas encontrados:** en el script de verificación, un nombre con tilde enviado por `curl` desde
+Git Bash llegó con otra codificación y el API respondió 400; se repitió sin tilde. No es un problema
+del API. En `/verificar-integracion` (listo con observaciones) salió que los commits de la rama
+tenían como autor "Zick": se configuró `user.name` = "Carlos Huete Carballo" en el repositorio y
+se reescribió el autor de los commits locales (aún sin push) con `git rebase --exec "git commit
+--amend --no-edit --reset-author"`.
+**Autoría de los primeros commits:** los dos primeros commits del repositorio, `f04105f` ("first
+commit") y `3afa739` ("Correccion del header del README"), tienen como autor "Zick". Carlos
+confirma que "Zick" es su usuario: esos commits son de Carlos Huete Carballo. No se reescriben
+porque ya están en `dev` y `main`.
+
+**Pendiente:** decidir con el grupo qué es "hoy" para el usuario: el API usa la fecha UTC y la web
+la local, así que en Costa Rica después de las 6 p. m. una recurrente que vence "hoy" pasa la
+validación de la web y el API la rechaza, y lo que vence hoy puede verse "Atrasado" unas horas
+antes (señalado por el `revisor`); acordar con Mauricio un suscriptor reactivo siempre montado;
+mostrar en la web qué pagos fueron automáticos (el DTO aún no trae el historial de
+pagos); push de `feature/modulo-deudas` y PR hacia `dev` (revisar que la base sea `dev`);
+entrada en `CHANGELOG.md` al cerrar el PR. No requiere migración.
+
+### 2026-12-03 · Carlos (con Claude) · Deudas y pagos recurrentes · `feature/modulo-deudas`
+
+**Pedido:** darle comportamiento a `Deuda`: `RegistrarPago(monto)` y `CalcularEstado(hoy)` que
+devuelva `AlDia`, `Pendiente` o `Atrasado`. Después: `IDeudaDA`, `DeudaFlujo` y
+`DeudasController` (crear, listar con estado, registrar pago en una sola transacción). Por
+último: concurrencia optimista, que dos pagos simultáneos a la misma deuda den 409.
+
+**Hecho:**
+- `Modelo/Deudas/Deuda.cs`: setters privados, fábrica `Deuda.Crear(...)` (usuario, nombre, tipo
+  válido, monto total > 0 con máximo dos decimales; el saldo empieza igual al total).
+  `RegistrarPago(monto, fecha, esAutomatico = false)` valida el monto, rechaza pagos mayores que
+  el saldo o sobre una deuda ya pagada, descuenta `MontoPendiente` y agrega el `PagoDeuda` al
+  historial. `CalcularEstado(hoy)` con la constante `DiasDeAviso = 7`. `Pagos` se expone como
+  `IReadOnlyCollection` sobre la lista privada `_pagos`.
+- `Modelo/Deudas/PagoDeuda.cs`: setters privados y fábrica `internal`, para que un pago solo
+  nazca desde `Deuda.RegistrarPago`.
+- `Norte.DA/Configuraciones/DeudaConfiguracion.cs`: la navegación `Pagos` usa acceso por campo.
+- `tests/.../Modelo/DeudaPruebas.cs`: 23 pruebas (112 en total, en verde): creación inválida,
+  pago parcial, céntimos (0.10 + 0.20), pago exacto, sobrepago sin efectos, pago sobre deuda
+  pagada, y estados en los límites (faltan 8 y 7 días, vence hoy, día siguiente, cambio de año,
+  pagada y vencida, pago parcial vencido).
+- `Deuda.PorcentajePagado()`: avance de 0 a 100 con dos decimales (AwayFromZero).
+- DTOs en `Modelo/Deudas/`: `DeudaSolicitudDto` y `PagoSolicitudDto` (DataAnnotations) y
+  `DeudaRespuestaDto` (con `Estado` y `PorcentajePagado` ya calculados).
+- `IDeudaDA` / `Norte.DA/DeudaDA.cs`: `ListarAsync` (AsNoTracking, por usuario, ordenado por
+  vencimiento), `ObtenerParaPagarAsync` (con seguimiento, para que EF compare el `xmin`),
+  `AgregarAsync` y `GuardarPagoAsync`, que abre una transacción explícita, agrega el pago
+  explícitamente y guarda el pago y el saldo juntos.
+- `IDeudaFlujo` / `Norte.Flujo/DeudaFlujo.cs`: valida montos con `IReglaMontoPositivo`, toma
+  "hoy" de `TimeProvider` en UTC, usa hoy si el pago no trae fecha y rechaza fechas futuras.
+- `IDeudasController` / `DeudasController` (`[Authorize]`): `POST /api/deudas` (201),
+  `GET /api/deudas` (200), `POST /api/deudas/{id}/pagos` (201 con la deuda actualizada; 400,
+  404 o 409). Registro en `ModuloDeudas.cs`.
+- Pruebas: `Fakes/DeudaDAFake`, `Flujo/DeudaFlujoPruebas` (crear, listar filtrado y ordenado con
+  estados, pago parcial y total, fecha pasada, futura y por omisión, deuda de otro usuario o
+  inexistente, sobrepago, montos inválidos, "hoy" en UTC con la noche de Costa Rica) y casos de
+  `PorcentajePagado`. 136 pruebas en total, en verde.
+- `DeudaDA.GuardarPagoAsync`: captura `DbUpdateConcurrencyException` y lanza `ConflictoException`
+  con un mensaje propio del módulo (patrón análogo al de `UsuarioDA`, que traduce el correo
+  repetido; aquí la excepción es la de concurrencia, no la de clave única).
+- `Fakes/DeudaDASimultaneoFake` y `Flujo/DeudaConcurrenciaPruebas`: los pagos se lanzan juntos con
+  `Task.WhenAll`; el fake entrega una copia por lectura, espera a que todas lean y simula el
+  `WHERE xmin`. Casos: 2 pagos (uno se guarda, el otro 409), 5 pagos (solo uno se guarda) y
+  reintento tras el conflicto (se guarda). 139 pruebas en total, en verde.
+- Verificación manual contra PostgreSQL (Docker, `docker compose restart api`): usuario y deuda de
+  prueba de 1000; 10 pagos simultáneos de 10 con `curl` → 2 respuestas 201 y 8 respuestas 409;
+  en la base quedaron 2 filas en `pagos_deuda` (suma 20) y `MontoPendiente` = 980. Ningún pago se
+  perdió ni se descontó dos veces.
+- Las dos pruebas se complementan: el fake demuestra cómo responde `DeudaFlujo` ante un conflicto
+  (no recorre el `catch` real, porque las pruebas no usan BD); la prueba manual demuestra que el
+  `xmin` de PostgreSQL y el `catch` de `DeudaDA` producen el 409.
+
+**Paradigma evidenciado:** orientado a objetos, en `Deuda.RegistrarPago` y
+`Deuda.CalcularEstado` (encapsulamiento: el saldo solo cambia por un método que protege sus
+reglas). Concurrente en `DeudaDA.GuardarPagoAsync`: E/S async, transacción explícita y
+concurrencia optimista por `xmin` (un segundo pago simultáneo recibe 409), demostrada con
+`Task.WhenAll` en `DeudaConcurrenciaPruebas` y con la prueba manual contra PostgreSQL.
+
+**Decisiones:** regla del estado acordada con Carlos: sin saldo → al día; con saldo y
+`hoy > vencimiento` → atrasado; vence en 7 días o menos (incluye el día del vencimiento) →
+pendiente; más lejos → al día. `CalcularEstado` recibe `hoy` en lugar de leer el reloj para
+poder probarlo. Un monto con más de dos decimales se rechaza en vez de redondearlo (riesgo 3).
+Contrato del API acordado con Carlos (riesgo 8). Un pago con fecha futura responde 400 (decisión
+de Carlos). El pago responde 201 con la deuda actualizada para que la web no recalcule nada.
+
+**Desvíos del documento:** `RegistrarPago` recibe también la fecha del pago (y si es automático),
+porque `PagoDeuda` la necesita; aprobado por Carlos. No cambia el alcance.
+
+**Problemas encontrados:** no se pudo correr `dotnet ef migrations has-pending-model-changes`
+porque falta `ConnectionStrings:Norte` en user-secrets. Los cambios no tocan columnas.
+
+El API sí se probó contra PostgreSQL usando el entorno de Docker (`docker-compose.yml`), que
+pasa la cadena de conexión por variables de entorno.
+
+**Pendiente:** `GeneradorPagosRecurrentesTarea` y
+`ProcesadorPagosRecurrentes`; página web con `deudasApi.js`. No requiere migración (`xmin` ya
+está en la migración `Inicial` y en el snapshot).
+- Opcional, a acordar con el grupo: constructor `ConflictoException(string, Exception)` en
+  `ExcepcionDominio.cs` para no perder la `DbUpdateConcurrencyException` original en la traza.
+- Hallazgo del `revisor` para Jurgen: la línea `_contexto.PagosDeuda.Add(pago)` de
+  `DeudaDA.GuardarPagoAsync` es la que evita un 409 falso en cada pago. Para no depender de ella,
+  conviene `Property(p => p.Id).ValueGeneratedNever()` en `PagoDeudaConfiguracion`; eso cambia el
+  snapshot, así que requiere migración y queda a decisión de Jurgen.
+
 ### 2026-12-07 · Jurgen (con Claude) · Integrar Movimientos y `dev` en Metas · `feature/modulo-metas`
 
 **Pedido:** GitHub no dejaba hacer merge del PR de Metas por conflictos con `dev` y con Movimientos.
