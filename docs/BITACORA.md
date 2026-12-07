@@ -82,9 +82,11 @@ funcional (sin cambios).
 
 **Desvíos del documento:** ninguno.
 
-**Problemas encontrados:** ninguno que falle. Observación de las pruebas: una meta de ₡1000 con
-  ₡999,99 ahorrados devuelve 100,00 % (redondeo a dos decimales) y `EstaCompletada = false`;
-  es correcto, pero la web podría mostrar "100 %" en una meta no completada.
+**Problemas encontrados:** las pruebas mostraron que una meta de ₡1000 con ₡999,99 ahorrados
+  devolvía 100,00 % (redondeo al más cercano) sin estar completada. Con el visto bueno de Jurgen se
+  corrigió `MetaAhorro.PorcentajeAvance` (módulo de Jessica): ahora corta hacia abajo con
+  `MidpointRounding.ToZero`, así que da 99,99 %. Se ajustaron sus pruebas (66,666 → 66,66 y
+  0,005 → 0,00) y se comprobó en vivo contra el API. 364/364.
 
 **Pendiente:** verificación final de `dev` con `/verificar-integracion` después del merge, y
 preparar el Avance 2 (`/preparar-entrega avance2`).

@@ -271,12 +271,12 @@ public class MetaAhorroFlujoPruebas
     }
 
     [Theory]
-    [InlineData("3", "1", "33.33")]       // 33.333... baja
-    [InlineData("3", "2", "66.67")]       // 66.666... sube
-    [InlineData("200", "0.01", "0.01")]   // 0.005 exacto: punto medio se aleja de cero
+    [InlineData("3", "1", "33.33")]       // 33.333... se corta
+    [InlineData("3", "2", "66.66")]       // 66.666... se corta (no sube a 66.67)
+    [InlineData("200", "0.01", "0")]      // 0.005: se corta a 0.00
     [InlineData("8", "1", "12.5")]
-    [InlineData("1000", "999.99", "100.00")] // 99.999 redondea a 100 pero aún no está completada
-    public async Task RegistrarAporteAsync_PorcentajeConDecimales_RedondeaADosDecimales(
+    [InlineData("1000", "999.99", "99.99")] // 99.999 no llega a 100: falta un céntimo
+    public async Task RegistrarAporteAsync_PorcentajeConDecimales_SeCortaADosDecimales(
         string objetivo, string aporte, string esperado)
     {
         var meta = AgregarMeta(Usuario, Dinero(objetivo));
@@ -294,6 +294,7 @@ public class MetaAhorroFlujoPruebas
         var dto = await CrearFlujo().RegistrarAporteAsync(Usuario, meta.Id, new AporteSolicitudDto(999.99m, Hoy));
 
         Assert.False(dto.EstaCompletada);
+        Assert.True(dto.PorcentajeAvance < 100m); // nunca muestra 100 % sin estar completada
     }
 
     [Fact]

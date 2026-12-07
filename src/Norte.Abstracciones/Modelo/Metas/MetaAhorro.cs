@@ -88,10 +88,12 @@ public class MetaAhorro
 
     public decimal PorcentajeAvance()
     {
+        // Se corta hacia abajo (ToZero) en vez de redondear: así una meta a la que le falta
+        // aunque sea un céntimo nunca muestra 100 % (999,99 de 1000 da 99,99 y no 100,00).
         return Math.Round(
             MontoAhorrado() / MontoObjetivo * 100m,
             2,
-            MidpointRounding.AwayFromZero);
+            MidpointRounding.ToZero);
     }
 
     public bool EstaCompletada()
