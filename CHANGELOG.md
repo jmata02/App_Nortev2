@@ -2,6 +2,16 @@
 
 Registro de cambios por módulo. Agreguen su entrada arriba al cerrar cada Pull Request.
 
+
+## [2026-12-04] — Módulo de Movimientos (Jessica)
+
+### Agregado
+- Registro, consulta, edición y eliminación de ingresos y gastos.
+- Filtros por tipo, categoría y fecha.
+- Encapsulamiento de la entidad Transaccion.
+- Integración orientada a eventos con el almacén reactivo.
+- Seis casos de prueba para la entidad Transaccion.
+
 ## [2026-12-04] — PR #8: Presupuestos y capa reactiva (Mauricio)
 
 ### Agregado

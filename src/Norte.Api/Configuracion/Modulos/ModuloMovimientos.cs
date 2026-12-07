@@ -1,3 +1,8 @@
+using Norte.Abstracciones.DA;
+using Norte.Abstracciones.Flujo;
+using Norte.DA;
+using Norte.Flujo;
+
 namespace Norte.Api.Configuracion.Modulos;
 
 /// <summary>
@@ -6,9 +11,12 @@ namespace Norte.Api.Configuracion.Modulos;
 /// </summary>
 public static class ModuloMovimientos
 {
-    public static IServiceCollection AgregarModuloMovimientos(this IServiceCollection servicios)
+    public static IServiceCollection AgregarModuloMovimientos(
+        this IServiceCollection servicios)
     {
-        // TODO (Jessica): servicios.AddScoped<IXxxDA, XxxDA>(); etc.
+        servicios.AddScoped<ITransaccionDA, TransaccionDA>();
+        servicios.AddScoped<ITransaccionFlujo, TransaccionFlujo>();
+
         return servicios;
     }
 }
