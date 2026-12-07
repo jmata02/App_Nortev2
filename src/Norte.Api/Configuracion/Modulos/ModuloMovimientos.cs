@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Norte.Abstracciones.DA;
 using Norte.Abstracciones.Flujo;
 using Norte.DA;
@@ -16,6 +17,10 @@ public static class ModuloMovimientos
     {
         servicios.AddScoped<ITransaccionDA, TransaccionDA>();
         servicios.AddScoped<ITransaccionFlujo, TransaccionFlujo>();
+
+        // TransaccionFlujo pide TimeProvider: el módulo lo registra él mismo para no depender
+        // de que otro módulo lo haya hecho. TryAdd evita duplicarlo.
+        servicios.TryAddSingleton(TimeProvider.System);
 
         return servicios;
     }

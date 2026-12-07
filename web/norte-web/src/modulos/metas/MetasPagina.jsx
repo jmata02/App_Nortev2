@@ -17,10 +17,8 @@ import {
 } from '../../reactivo/almacenFinanciero.js'
 import './Metas.css'
 
-// VISTA PREVIA DEL DISEÑO (responsable del módulo: Jessica).
-// TODO (Jessica): cambiar METAS_EJEMPLO por metasApi.js y agregar el formulario de aporte.
-// La forma de estos datos es solo una PROPUESTA de contrato: acordarla y ajustarla al DTO
-// real. El porcentaje lo calcula el backend (MetaAhorro.PorcentajeAvance).
+// Módulo Metas de ahorro (responsable: Jessica). Los datos vienen de metasApi.js; el monto
+// ahorrado y el porcentaje los calcula el backend (MetaAhorro.PorcentajeAvance).
 
 const formatoMonto = new Intl.NumberFormat('es-CR', {
   style: 'currency',

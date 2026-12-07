@@ -34,6 +34,50 @@ se hizo, quién lo hizo, qué decisiones se tomaron y qué falta. También alime
 
 <!-- ENTRADAS -->
 
+### 2026-12-07 · Jurgen (con Claude) · Arreglos finales de integración · `chore/arreglos-finales`
+
+**Pedido:** con Movimientos (PR #10), Metas (PR #11) y Deudas (PR #9) ya en `dev`, validar `dev` y
+hacer los arreglos pendientes para dejar el código listo para el Avance 2.
+
+**Hecho:**
+- Validación de `dev` después de los tres merges: sin marcas de conflicto ni caracteres rotos,
+  `dotnet build` 0 avisos / 0 errores, `has-pending-model-changes` sin cambios, 282/282 pruebas,
+  lint 0 y `npm run build` correcto.
+- **Dashboard (mío):** "Progreso de metas" y "Últimos movimientos" ahora usan `listarMetas()` y
+  `listarMovimientos()` dentro del mismo `Promise.all` de los reportes. Se muestran las 3 primeras
+  metas en curso y los 5 movimientos más recientes; el monto ahorrado y el porcentaje vienen del
+  backend. Como ya estaba suscrito a `cambiosFinancieros$`, se recarga solo cuando otro módulo
+  publica un cambio. Probado en el navegador con una meta de prueba (₡33 333 de ₡100 000), que
+  después se borró.
+- Se eliminaron `AvisoVistaPrevia.jsx`, el estilo `.aviso-previa` y `dashboard/datosEjemplo.js`:
+  ninguna pantalla usa ya datos de ejemplo.
+- `ModuloMovimientos` registra `TimeProvider.System` con `TryAddSingleton`, igual que Reportes,
+  Presupuestos y Deudas (antes dependía de que otro módulo lo hubiera registrado).
+- Se quitaron los comentarios "VISTA PREVIA / TODO" que ya no eran ciertos en
+  `MovimientosPagina.jsx` y `MetasPagina.jsx`.
+- Nota que faltaba del PR #10: `FilaMovimiento.jsx` recibió la prop opcional `formato` (por defecto
+  `formatearColones`), para que Movimientos muestre decimales; el Dashboard usa el formato por defecto.
+- `CHANGELOG.md`: números de PR en Movimientos (#10) y Metas (#11), entrada del PR #9 (Deudas) y de
+  estos arreglos.
+- Pruebas nuevas: `TransaccionFlujoPruebas.cs` y `MetaAhorroFlujoPruebas.cs` (82 casos, con los fakes
+  `TransaccionDAFake` y `MetaAhorroDAFake`, sin BD): aislamiento por usuario, filtros por fecha,
+  validación de montos (cero, negativos, más de dos decimales), categoría de otro tipo, 404 con id
+  ajeno, aportes que se acumulan exactos en `decimal` y redondeo del porcentaje. Total: 364/364.
+
+**Paradigma evidenciado:** reactivo (el Dashboard consume más datos con la misma suscripción) y
+funcional (sin cambios).
+
+**Decisiones:** el Dashboard filtra metas completadas y corta las listas (no calcula dinero).
+
+**Desvíos del documento:** ninguno.
+
+**Problemas encontrados:** ninguno que falle. Observación de las pruebas: una meta de ₡1000 con
+  ₡999,99 ahorrados devuelve 100,00 % (redondeo a dos decimales) y `EstaCompletada = false`;
+  es correcto, pero la web podría mostrar "100 %" en una meta no completada.
+
+**Pendiente:** verificación final de `dev` con `/verificar-integracion` después del merge, y
+preparar el Avance 2 (`/preparar-entrega avance2`).
+
 ### 2026-12-07 · Jurgen (con Claude) · Integrar Metas, Movimientos y `dev` en Deudas; migración · `feature/modulo-deudas`
 
 **Pedido:** dejar el PR de Deudas listo para merge después de los de Movimientos y Metas.
