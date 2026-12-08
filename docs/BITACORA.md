@@ -34,6 +34,27 @@ se hizo, quién lo hizo, qué decisiones se tomaron y qué falta. También alime
 
 <!-- ENTRADAS -->
 
+### 2026-12-07 · Jurgen (con Claude) · Verificación final de `dev` y menú en celulares angostos · `fix/menu-celular-angosto`
+
+**Pedido:** con el PR #16 en `dev`, hacer la última verificación antes de que el grupo pruebe.
+
+**Hecho:**
+- `dev` (fd83022): sin marcas de conflicto ni caracteres rotos, `dotnet build` 0/0, migraciones al
+  día, 364/364 pruebas, lint 0, build correcto. Las 6 páginas cargan sin errores, sin datos de
+  ejemplo, sin "vos" y sin desbordarse; la consola no tiene errores.
+- Encontrado: el menú en celular necesitaba 234 px; cabía en 375 px pero quedaba justo en 360 px
+  (muy común en Android) y no cabía en 320 px. En `Layout.css`, para pantallas de 400 px o menos,
+  se juntaron un poco los íconos y se redujo el margen lateral: ahora caben las seis secciones,
+  el contador de alertas y "Salir" desde 320 px. Medido en 320, 335, 360, 375, 390 y 414 px.
+
+**Paradigma evidenciado:** ninguno (presentación).
+
+**Desvíos del documento:** ninguno.
+
+**Problemas encontrados:** el de arriba, corregido.
+
+**Pendiente:** merge de este PR; después el grupo prueba `dev`.
+
 ### 2026-12-07 · Jurgen (con Claude) · Revisión detalle por detalle de la web · `fix/detalles-finales`
 
 **Pedido:** con el PR #15 en `dev`, verificar `dev` y revisar cada detalle de la página para que
