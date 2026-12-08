@@ -34,6 +34,45 @@ se hizo, quién lo hizo, qué decisiones se tomaron y qué falta. También alime
 
 <!-- ENTRADAS -->
 
+### 2026-12-07 · Jurgen (con Claude) · Revisión detalle por detalle de la web · `fix/detalles-finales`
+
+**Pedido:** con el PR #15 en `dev`, verificar `dev` y revisar cada detalle de la página para que
+no queden errores del tipo "₡1 000 que en realidad es ₡999,99".
+
+**Hecho:**
+- `dev` (9763692): `dotnet build` 0/0, migraciones al día, 364/364 pruebas, lint 0, build correcto.
+- Revisión del código de la web (porcentajes, fechas, formatos) y prueba con una **cuenta nueva y
+  vacía** creada desde "Crear cuenta" (después se borró), más todos los formularios enviados vacíos
+  o con datos inválidos, y el menú en celular. Se encontró y corrigió:
+  1. Dashboard: la variación contra el mes anterior salía con punto ("105.26 %"); ahora con el
+     formato de Costa Rica ("105,26 %").
+  2. Dashboard vacío: "Ingresos vs gastos" mostraba un eje "₡0k ₡0k ₡0k…"; ahora muestra un aviso
+     si no hay ingresos ni gastos en el período. `formatearColonesCorto` muestra completo lo que
+     está debajo de mil ("₡500", no "₡1k") y con un decimal arriba de mil.
+  3. Crear cuenta: con el correo vacío decía "El correo no tiene un formato válido."; ahora dice
+     "Escriba su correo.".
+  4. Movimientos: un monto negativo decía "Ingresá un monto con máximo dos decimales."; ahora dice
+     "Escriba un monto mayor que cero." y el de decimales tiene su propio mensaje.
+  5. La app mezclaba "vos" y "usted". Se dejó todo en **usted**, que es lo que usan el backend,
+     Deudas, Presupuestos y los errores de acceso: portada ("Su plata, bajo control…", "Registre
+     gastos, controle deudas…"), Dashboard, Movimientos, Metas y un mensaje de `MetaAhorroDA`.
+  6. Menú en celular (≤ 520 px): el nombre de la sección activa se cortaba y Metas y Categorías
+     quedaban fuera de la pantalla; ahora la activa va solo con su ícono resaltado y caben las
+     seis (el nombre sigue en `aria-label` y `title`).
+- Revisado y sin problema: fechas (todas en hora local, no se corren de día), mensajes de páginas
+  vacías en los 5 módulos, validaciones de Deudas y Presupuestos, ojito de la contraseña.
+
+**Paradigma evidenciado:** ninguno nuevo (presentación y textos).
+
+**Decisiones:** se tocaron textos de módulos de Jessica (Metas, Movimientos) para unificar el
+tono de toda la app; no cambia ninguna lógica.
+
+**Desvíos del documento:** ninguno.
+
+**Problemas encontrados:** los seis de arriba, ya corregidos.
+
+**Pendiente:** merge de este PR; después, que el grupo pruebe `dev`.
+
 ### 2026-12-07 · Jurgen (con Claude) · Verificación de `dev` tras el PR #13 y formato de montos · `fix/formato-montos`
 
 **Pedido:** con el PR #13 (arreglos finales) en `dev`, verificar que todo lo pedido quedó bien:

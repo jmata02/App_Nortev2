@@ -51,7 +51,7 @@ public class MetaAhorroDA : IMetaAhorroDA
         catch (DbUpdateConcurrencyException)
         {
             throw new ConflictoException(
-                "La meta cambió mientras se modificaba. Volvé a intentarlo.");
+                "La meta cambió mientras se modificaba. Intente de nuevo.");
         }
     }
 

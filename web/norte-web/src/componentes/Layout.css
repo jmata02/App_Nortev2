@@ -345,3 +345,24 @@
     display: none;
   }
 }
+
+/* Celular angosto: la sección activa también va solo con su ícono (resaltado) para que las seis
+   secciones quepan sin tener que deslizar el menú. El nombre sigue en aria-label y title. */
+@media (max-width: 520px) {
+  .menu {
+    gap: var(--espacio-2);
+    padding-inline: 12px;
+  }
+
+  .menu__navegacion {
+    justify-content: space-between;
+  }
+
+  .enlace {
+    padding: 0.55rem;
+  }
+
+  .enlace.active span {
+    display: none;
+  }
+}

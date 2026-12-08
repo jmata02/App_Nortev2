@@ -11,8 +11,11 @@ const formatoColones = new Intl.NumberFormat('es-CR', {
 
 export const formatearColones = (monto) => formatoColones.format(monto)
 
-/** "₡98k": para los ejes de las gráficas. */
-export const formatearColonesCorto = (monto) => `₡${Math.round(monto / 1000)}k`
+const formatoMiles = new Intl.NumberFormat('es-CR', { maximumFractionDigits: 1 })
+
+/** "₡98k": para los ejes de las gráficas. Debajo de mil se muestra completo ("₡500", no "₡1k"). */
+export const formatearColonesCorto = (monto) =>
+  Math.abs(monto) < 1000 ? formatearColones(monto) : `₡${formatoMiles.format(monto / 1000)}k`
 
 export const formatearEntero = (valor) => Math.round(valor).toLocaleString('es-CR')
 

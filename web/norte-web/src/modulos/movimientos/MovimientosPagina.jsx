@@ -64,16 +64,16 @@ function formularioVacio() {
 
 function validar(formulario) {
   if (!formulario.categoriaId)
-    return 'Seleccioná una categoría.'
+    return 'Elija una categoría.'
+
+  if (!formulario.monto || Number(formulario.monto) <= 0)
+    return 'Escriba un monto mayor que cero.'
 
   if (!/^\d+(\.\d{1,2})?$/.test(formulario.monto))
-    return 'Ingresá un monto con máximo dos decimales.'
-
-  if (Number(formulario.monto) <= 0)
-    return 'El monto debe ser mayor que cero.'
+    return 'El monto puede tener como máximo dos decimales.'
 
   if (!formulario.fecha)
-    return 'Seleccioná la fecha del movimiento.'
+    return 'Elija la fecha del movimiento.'
 
   if (formulario.descripcion.length > 250)
     return 'La descripción no puede superar los 250 caracteres.'
@@ -276,7 +276,7 @@ export default function MovimientosPagina() {
   }
 
   const manejarEliminar = async (movimiento) => {
-    if (!window.confirm('¿Deseás eliminar este movimiento?'))
+    if (!window.confirm('¿Desea eliminar este movimiento?'))
       return
 
     setGuardando(true)
@@ -305,7 +305,7 @@ export default function MovimientosPagina() {
       <div className="cabecera">
         <div>
           <h1>Movimientos</h1>
-          <p>Todos tus ingresos y gastos.</p>
+          <p>Todos sus ingresos y gastos.</p>
         </div>
 
         <button
@@ -368,7 +368,7 @@ export default function MovimientosPagina() {
                 onChange={manejarCambio}
                 disabled={guardando}
               >
-                <option value="">Seleccioná una categoría</option>
+                <option value="">Elija una categoría</option>
 
                 {categoriasFormulario.map((categoria) => (
                   <option key={categoria.id} value={categoria.id}>

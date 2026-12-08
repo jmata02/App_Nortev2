@@ -2,7 +2,16 @@
 
 Registro de cambios por módulo. Agreguen su entrada arriba al cerrar cada Pull Request.
 
-## [2026-12-07] — Formato de montos con decimales (Jurgen)
+## [2026-12-07] — Detalles finales de la web (Jurgen)
+
+### Modificado
+- Toda la app habla de **usted** (antes mezclaba "vos" y "usted").
+- Dashboard: variación con coma decimal, aviso cuando la tendencia no tiene datos y eje de la
+  gráfica legible con montos pequeños.
+- Mensajes de validación más claros en Crear cuenta (correo vacío) y Movimientos (monto negativo).
+- Menú en celular: las seis secciones caben sin deslizar.
+
+## [2026-12-07] — PR #15: Formato de montos con decimales (Jurgen)
 
 ### Modificado
 - `formatearColones` muestra hasta dos decimales cuando el monto los tiene (₡999,99 ya no se ve

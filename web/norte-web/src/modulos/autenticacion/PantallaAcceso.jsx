@@ -14,6 +14,7 @@ const FORMATO_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
  */
 function validar(datos, esRegistro) {
   if (esRegistro && datos.nombre.trim().length < 2) return { campo: 'nombre', mensaje: 'Escriba su nombre.' }
+  if (!datos.correo.trim()) return { campo: 'correo', mensaje: 'Escriba su correo.' }
   if (!FORMATO_CORREO.test(datos.correo.trim())) return { campo: 'correo', mensaje: 'El correo no tiene un formato válido.' }
   if (!datos.contrasena) return { campo: 'contrasena', mensaje: 'Escriba su contraseña.' }
   if (esRegistro && (datos.contrasena.length < 8 || !/\d/.test(datos.contrasena) || !/\p{L}/u.test(datos.contrasena)))
@@ -71,9 +72,9 @@ export default function PantallaAcceso({ modo }) {
         <div className="horizonte" aria-hidden="true" />
         <div className="lema">
           <h1>
-            Tu plata, <span>bajo control</span> de noche y de día.
+            Su plata, <span>bajo control</span> de noche y de día.
           </h1>
-          <p>Registrá gastos, controlá deudas y llegá a tus metas de ahorro.</p>
+          <p>Registre gastos, controle deudas y llegue a sus metas de ahorro.</p>
         </div>
       </div>
 
