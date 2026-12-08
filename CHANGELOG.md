@@ -2,7 +2,12 @@
 
 Registro de cambios por módulo. Agreguen su entrada arriba al cerrar cada Pull Request.
 
-## [2026-12-07] — Detalles finales de la web (Jurgen)
+## [2026-12-07] — Menú en celulares angostos (Jurgen)
+
+### Modificado
+- En pantallas de 400 px o menos el menú junta un poco los íconos: las seis secciones caben desde 320 px.
+
+## [2026-12-07] — PR #16: Detalles finales de la web (Jurgen)
 
 ### Modificado
 - Toda la app habla de **usted** (antes mezclaba "vos" y "usted").

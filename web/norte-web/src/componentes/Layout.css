@@ -366,3 +366,20 @@
     display: none;
   }
 }
+
+/* Celulares de 360 px o menos (muy comunes en Android): íconos un poco más juntos para que las
+   seis secciones sigan cabiendo junto al logo y el botón Salir. */
+@media (max-width: 400px) {
+  .menu {
+    gap: 6px;
+    padding-inline: 8px;
+  }
+
+  .menu__navegacion {
+    gap: 2px;
+  }
+
+  .enlace {
+    padding: 0.4rem;
+  }
+}
