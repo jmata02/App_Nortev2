@@ -75,6 +75,14 @@ hacer los arreglos pendientes para dejar el código listo para el Avance 2.
   `align-content: start` en sus paneles y botones con alto natural. Revisado en el navegador en
   escritorio (1280 px), tableta (768 px) y celular: tarjetas vecinas de 244 px junto a una abierta
   de 873 px y todos los botones de 35 px. Datos de prueba borrados.
+- **Botón para ver la contraseña (Autenticación, mío):** en `PantallaAcceso.jsx` el campo de
+  contraseña tiene un ojito que cambia el `type` entre `password` y `text` (`esContrasenaVisible`),
+  con `aria-label` y `aria-pressed` para lectores de pantalla. Sirve en "Iniciar sesión" y en
+  "Crear cuenta". Íconos `ojo` y `ojoTachado` nuevos en `Icono.jsx`; estilos con tokens en
+  `Acceso.css`. Probado en el navegador.
+- Nota: el Dashboard con "datos de ejemplo" que se ve en `dev` ya está corregido en esta rama
+  (ver arriba); llega a `dev` cuando se haga el merge de este PR. No queda ningún otro dato de
+  ejemplo en la web (revisado con búsqueda en `web/norte-web/src`).
 - `CHANGELOG.md`: números de PR en Movimientos (#10) y Metas (#11), entrada del PR #9 (Deudas) y de
   estos arreglos.
 - Pruebas nuevas: `TransaccionFlujoPruebas.cs` y `MetaAhorroFlujoPruebas.cs` (82 casos, con los fakes

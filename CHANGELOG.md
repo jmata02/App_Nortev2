@@ -14,6 +14,8 @@ Registro de cambios por módulo. Agreguen su entrada arriba al cerrar cada Pull 
   incompleta nunca muestre 100 % (₡999,99 de ₡1000 → 99,99 %).
 - Comentarios "VISTA PREVIA / TODO" viejos quitados de `MovimientosPagina.jsx` y `MetasPagina.jsx`.
 
+- **Acceso**: botón con un ojo para mostrar u ocultar la contraseña al iniciar sesión y al crear cuenta.
+
 ### Eliminado
 - `AvisoVistaPrevia.jsx`, su estilo `.aviso-previa` y `dashboard/datosEjemplo.js`: ya ninguna pantalla usa datos de ejemplo.
 

@@ -211,3 +211,46 @@
 .escena .logo__nombre {
   font-size: 1.8rem;
 }
+
+/* Campo de contraseña con el botón del ojo adentro, a la derecha. */
+.campo__contrasena {
+  position: relative;
+}
+
+.campo__contrasena input {
+  padding-right: 3rem;
+}
+
+.campo__ojo {
+  position: absolute;
+  top: 50%;
+  right: 0.45rem;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-texto-suave);
+  cursor: pointer;
+  transition: color 0.2s, background 0.2s;
+}
+
+.campo__ojo:hover,
+.campo__ojo[aria-pressed='true'] {
+  color: var(--color-violeta);
+  background: color-mix(in srgb, var(--color-rosa-chicle) 12%, transparent);
+}
+
+.campo__ojo .icono {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
