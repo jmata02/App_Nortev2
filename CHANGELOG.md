@@ -8,6 +8,8 @@ Registro de cambios por módulo. Agreguen su entrada arriba al cerrar cada Pull 
 - **Dashboard**: los paneles "Progreso de metas" y "Últimos movimientos" ya usan `GET /api/metas` y
   `GET /api/movimientos` (antes eran datos de ejemplo). Se recargan solos con el flujo reactivo.
 - `ModuloMovimientos` registra su propio `TimeProvider` (`TryAddSingleton`).
+- **Web**: las tarjetas de Deudas, Metas, Presupuestos y Categorías ya no se estiran cuando una
+  vecina abre un formulario o un historial (`.tarjetas` con `align-items: start`).
 - **Metas**: `PorcentajeAvance` se corta a dos decimales en vez de redondear, para que una meta
   incompleta nunca muestre 100 % (₡999,99 de ₡1000 → 99,99 %).
 - Comentarios "VISTA PREVIA / TODO" viejos quitados de `MovimientosPagina.jsx` y `MetasPagina.jsx`.

@@ -68,6 +68,13 @@ hacer los arreglos pendientes para dejar el código listo para el Avance 2.
   registrar un gasto desde el formulario cambió el menú de "2 alertas" a "3 alertas" sin recargar
   (reactivo). Las 6 páginas cargan sin errores y ninguna se desborda en celular (375 px). Los
   datos de prueba se borraron después de la base local.
+- **Tarjetas que se estiraban (Deudas, Metas, Presupuestos, Categorías):** la rejilla `.tarjetas`
+  igualaba la altura de todas las tarjetas de una fila; al abrir "Editar" o un historial en una, las
+  vecinas se estiraban, repartían el espacio entre sus filas y los botones se volvían óvalos
+  gigantes. Se corrigió en `estilos/global.css` con `align-items: start` en `.tarjetas`,
+  `align-content: start` en sus paneles y botones con alto natural. Revisado en el navegador en
+  escritorio (1280 px), tableta (768 px) y celular: tarjetas vecinas de 244 px junto a una abierta
+  de 873 px y todos los botones de 35 px. Datos de prueba borrados.
 - `CHANGELOG.md`: números de PR en Movimientos (#10) y Metas (#11), entrada del PR #9 (Deudas) y de
   estos arreglos.
 - Pruebas nuevas: `TransaccionFlujoPruebas.cs` y `MetaAhorroFlujoPruebas.cs` (82 casos, con los fakes

@@ -472,15 +472,26 @@ button {
 }
 
 /* ---------- Tarjetas en rejilla ---------- */
+/* align-items: start → cada tarjeta mide lo que su contenido; si una se agranda (por ejemplo al
+   abrir "Editar" o el historial), las vecinas no se estiran para igualarla. */
 .tarjetas {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  align-items: start;
   gap: 1.2rem;
 }
 
+/* align-content: start → las filas de la tarjeta quedan juntas arriba; nunca reparten espacio
+   sobrante (eso era lo que volvía los botones óvalos gigantes). */
 .tarjetas .panel {
   display: grid;
+  align-content: start;
   gap: 0.7rem;
+}
+
+/* Filas de botones dentro de una tarjeta: cada botón conserva su alto natural. */
+.tarjetas .panel :is(.deuda__botones, .metas__acciones) {
+  align-items: center;
 }
 
 .tarjeta__titulo {
