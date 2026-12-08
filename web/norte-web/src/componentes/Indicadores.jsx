@@ -24,10 +24,14 @@ export function BarraProgreso({ porcentaje, estado = 'ok', retraso = 0, etiqueta
   )
 }
 
+// Solo da formato al porcentaje del API con la coma decimal de Costa Rica (99.99 → "99,99").
+const formatoPorcentaje = new Intl.NumberFormat('es-CR', { maximumFractionDigits: 2 })
+
 export function Anillo({ porcentaje }) {
+  const texto = formatoPorcentaje.format(porcentaje)
   return (
-    <div className="anillo" style={{ '--p': Math.min(porcentaje, 100) }} role="img" aria-label={`${porcentaje} % de avance`}>
-      <span>{porcentaje}%</span>
+    <div className="anillo" style={{ '--p': Math.min(porcentaje, 100) }} role="img" aria-label={`${texto} % de avance`}>
+      <span>{texto}%</span>
     </div>
   )
 }

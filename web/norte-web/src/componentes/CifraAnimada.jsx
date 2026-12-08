@@ -18,7 +18,9 @@ export default function CifraAnimada({ valor, formato = formatearColones, classN
     const avanzar = (ahora) => {
       const progreso = Math.min((ahora - inicio) / DURACION_MS, 1)
       const suavizado = 1 - Math.pow(1 - progreso, 4)
-      setMostrado(progreso === 1 ? valor : valor * suavizado)
+      // Los pasos intermedios se muestran enteros para que no parpadeen decimales; el último
+      // es el valor exacto del API.
+      setMostrado(progreso === 1 ? valor : Math.round(valor * suavizado))
       if (progreso < 1) cuadro = requestAnimationFrame(avanzar)
     }
     cuadro = requestAnimationFrame(avanzar)

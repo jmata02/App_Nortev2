@@ -34,6 +34,38 @@ se hizo, quién lo hizo, qué decisiones se tomaron y qué falta. También alime
 
 <!-- ENTRADAS -->
 
+### 2026-12-07 · Jurgen (con Claude) · Verificación de `dev` tras el PR #13 y formato de montos · `fix/formato-montos`
+
+**Pedido:** con el PR #13 (arreglos finales) en `dev`, verificar que todo lo pedido quedó bien:
+tarjetas de los CRUD que no se estiran, nada de datos de ejemplo y el ojito de la contraseña.
+
+**Hecho:**
+- Verificación de `dev` (ef7bee0): sin marcas de conflicto ni caracteres rotos, `dotnet build`
+  0 avisos / 0 errores, migraciones al día, 364/364 pruebas, lint 0 y `npm run build` correcto.
+- En el navegador, con el código de `dev`: el ojito muestra y oculta la contraseña (`text` ↔
+  `password`); el Dashboard no tiene aviso ni datos de ejemplo y muestra metas y movimientos
+  reales; Deudas con "Editar" abierto (vecinas de 244 px junto a una de 892 px, botones de 35 px) y
+  Metas con el historial abierto no se estiran; las 6 páginas caben en celular y la consola no
+  tiene errores.
+- **Encontrado y corregido:** `formatearColones` quitaba los decimales, así que una meta de
+  ₡999,99 se veía "₡1 000 / ₡1 000" en el Dashboard (parecía completa). Ahora muestra hasta dos
+  decimales solo cuando el monto los tiene (₡1 000 se ve igual; ₡999,99 ya no se redondea).
+  `CifraAnimada` muestra enteros en los pasos intermedios de la animación para que no parpadeen
+  decimales; el valor final es el exacto del API.
+- El anillo de Metas (`Anillo` en `Indicadores.jsx`) mostraba "99.99%" con punto; ahora usa el
+  formato de Costa Rica ("99,99%").
+- `CHANGELOG.md`: número del PR #13 en la entrada de arreglos finales.
+
+**Paradigma evidenciado:** ninguno nuevo (presentación).
+
+**Decisiones:** la web solo da formato a lo que manda el API; no calcula dinero.
+
+**Desvíos del documento:** ninguno.
+
+**Problemas encontrados:** el formato de montos sin decimales (corregido arriba).
+
+**Pendiente:** merge de este PR; después, documento final y presentación.
+
 ### 2026-12-07 · Jurgen (con Claude) · Arreglos finales de integración · `chore/arreglos-finales`
 
 **Pedido:** con Movimientos (PR #10), Metas (PR #11) y Deudas (PR #9) ya en `dev`, validar `dev` y
