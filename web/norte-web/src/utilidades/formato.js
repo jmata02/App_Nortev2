@@ -1,9 +1,12 @@
 // Formato para mostrar datos. No calcula dinero: solo da forma a lo que manda el API.
 
+// Decimales solo si el monto los tiene: ₡1 000 se ve igual, pero ₡999,99 no se redondea a
+// ₡1 000 (eso hacía que una meta incompleta pareciera completa).
 const formatoColones = new Intl.NumberFormat('es-CR', {
   style: 'currency',
   currency: 'CRC',
-  maximumFractionDigits: 0,
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
 })
 
 export const formatearColones = (monto) => formatoColones.format(monto)

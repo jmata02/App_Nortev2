@@ -2,7 +2,14 @@
 
 Registro de cambios por módulo. Agreguen su entrada arriba al cerrar cada Pull Request.
 
-## [2026-12-07] — Arreglos finales de integración (Jurgen)
+## [2026-12-07] — Formato de montos con decimales (Jurgen)
+
+### Modificado
+- `formatearColones` muestra hasta dos decimales cuando el monto los tiene (₡999,99 ya no se ve
+  como ₡1 000). `CifraAnimada` anima con enteros y termina en el valor exacto.
+- El anillo de avance de Metas usa coma decimal ("99,99%").
+
+## [2026-12-07] — PR #13: Arreglos finales de integración (Jurgen)
 
 ### Modificado
 - **Dashboard**: los paneles "Progreso de metas" y "Últimos movimientos" ya usan `GET /api/metas` y
