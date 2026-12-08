@@ -122,7 +122,7 @@ export default function DashboardPagina() {
         </div>
       )}
 
-      {!reportes && !error && <p className="dashboard__cargando">Cargando tu resumen…</p>}
+      {!reportes && !error && <p className="dashboard__cargando">Cargando su resumen…</p>}
 
       {reportes && <Reportes {...reportes} />}
 
@@ -137,7 +137,7 @@ export default function DashboardPagina() {
                 <b>
                   {alerta.categoria} {esExcedido ? 'pasó su límite' : 'está cerca del límite'}:
                 </b>{' '}
-                llevás {formatearColones(alerta.gastado)} de {formatearColones(alerta.montoLimite)} ({formatoPorcentaje.format(alerta.porcentajeUsado)} %).
+                lleva {formatearColones(alerta.gastado)} de {formatearColones(alerta.montoLimite)} ({formatoPorcentaje.format(alerta.porcentajeUsado)} %).
               </p>
               <small>Llegó sola por el flujo reactivo de Presupuestos.</small>
             </div>
@@ -205,6 +205,8 @@ function MetasYMovimientos({ metas, movimientos }) {
 function Reportes({ resumen, categorias, tendencia }) {
   const sube = (resumen.variacionPorcentual ?? 0) >= 0
   const datosTendencia = tendencia.map((t) => ({ ...t, mes: nombreMes(t.anio, t.mes, formatoMesCorto) }))
+  // Sin ningún ingreso ni gasto en el período, la gráfica sería una línea en cero: se muestra un aviso.
+  const hayMovimientosEnTendencia = tendencia.some((t) => t.ingresos !== 0 || t.gastos !== 0)
 
   // token = nombre del color en tokens.css que identifica a cada indicador.
   const indicadores = [
@@ -222,7 +224,7 @@ function Reportes({ resumen, categorias, tendencia }) {
           <CifraAnimada valor={resumen.balance} className="saldo__cifra" />
           {resumen.variacionPorcentual !== null && (
             <Chip estado={sube ? 'ok' : 'alerta'}>
-              {sube ? '▲' : '▼'} {Math.abs(resumen.variacionPorcentual)} % respecto al mes anterior
+              {sube ? '▲' : '▼'} {formatoPorcentaje.format(Math.abs(resumen.variacionPorcentual))} % respecto al mes anterior
             </Chip>
           )}
           <MiniGrafica
@@ -265,9 +267,13 @@ function Reportes({ resumen, categorias, tendencia }) {
           )}
         </Panel>
         <Panel titulo="Ingresos vs gastos" detalle={`últimos ${tendencia.length} meses`} indice={4}>
-          <div className="lienzo">
-            <GraficaTendencia datos={datosTendencia} />
-          </div>
+          {hayMovimientosEnTendencia ? (
+            <div className="lienzo">
+              <GraficaTendencia datos={datosTendencia} />
+            </div>
+          ) : (
+            <p className="dashboard__vacio">Todavía no hay ingresos ni gastos en estos meses.</p>
+          )}
         </Panel>
       </div>
     </>

@@ -196,19 +196,19 @@ export default function MetasPagina() {
     evento.preventDefault()
 
     if (!formulario.nombre.trim()) {
-      setErrorFormulario('Ingresá el nombre de la meta.')
+      setErrorFormulario('Escriba el nombre de la meta.')
       return
     }
 
     if (!montoValido(formulario.montoObjetivo)) {
       setErrorFormulario(
-        'Ingresá un monto mayor que cero y con máximo dos decimales.',
+        'Escriba un monto mayor que cero y con máximo dos decimales.',
       )
       return
     }
 
     if (!formulario.fechaLimite) {
-      setErrorFormulario('Seleccioná la fecha límite.')
+      setErrorFormulario('Elija la fecha límite.')
       return
     }
 
@@ -245,13 +245,13 @@ export default function MetasPagina() {
 
     if (!montoValido(aporte.monto)) {
       setErrorFormulario(
-        'Ingresá un aporte mayor que cero y con máximo dos decimales.',
+        'Escriba un aporte mayor que cero y con máximo dos decimales.',
       )
       return
     }
 
     if (!aporte.fecha) {
-      setErrorFormulario('Seleccioná la fecha del aporte.')
+      setErrorFormulario('Elija la fecha del aporte.')
       return
     }
 
@@ -271,7 +271,7 @@ export default function MetasPagina() {
 
       setMensaje(
         actualizada.estaCompletada
-          ? '¡Felicidades! Alcanzaste tu meta de ahorro.'
+          ? '¡Felicidades! Alcanzó su meta de ahorro.'
           : 'Aporte registrado correctamente.',
       )
 
@@ -285,7 +285,7 @@ export default function MetasPagina() {
 
   const manejarEliminar = async (meta) => {
     if (!window.confirm(
-      '¿Deseás eliminar esta meta y sus aportes registrados?',
+      '¿Desea eliminar esta meta y sus aportes registrados?',
     )) return
 
     setGuardando(true)
@@ -503,8 +503,8 @@ export default function MetasPagina() {
       {!cargando && !error && metas.length === 0 && (
         <Panel>
           <p className="metas__aviso">
-            Todavía no tenés metas de ahorro. Creá tu primera meta
-            y empezá a ahorrar para alcanzar tus objetivos.
+            Todavía no tiene metas de ahorro. Cree su primera meta
+            y empiece a ahorrar para alcanzar sus objetivos.
           </p>
         </Panel>
       )}
