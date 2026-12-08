@@ -117,6 +117,14 @@ namespace Norte.DA.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("CategoriaId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("EsActiva")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.Property<bool>("EsRecurrente")
                         .HasColumnType("boolean");
 
@@ -151,6 +159,8 @@ namespace Norte.DA.Migrations
                         .HasColumnName("xmin");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CategoriaId");
 
                     b.HasIndex("UsuarioId");
 
@@ -351,6 +361,11 @@ namespace Norte.DA.Migrations
 
             modelBuilder.Entity("Norte.Abstracciones.Modelo.Deudas.Deuda", b =>
                 {
+                    b.HasOne("Norte.Abstracciones.Modelo.Categorias.Categoria", null)
+                        .WithMany()
+                        .HasForeignKey("CategoriaId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Norte.Abstracciones.Modelo.Usuarios.Usuario", null)
                         .WithMany()
                         .HasForeignKey("UsuarioId")

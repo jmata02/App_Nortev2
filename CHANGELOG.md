@@ -2,6 +2,169 @@
 
 Registro de cambios por módulo. Agreguen su entrada arriba al cerrar cada Pull Request.
 
+## [2026-12-07] — Arreglos finales de integración (Jurgen)
+
+### Modificado
+- **Dashboard**: los paneles "Progreso de metas" y "Últimos movimientos" ya usan `GET /api/metas` y
+  `GET /api/movimientos` (antes eran datos de ejemplo). Se recargan solos con el flujo reactivo.
+- `ModuloMovimientos` registra su propio `TimeProvider` (`TryAddSingleton`).
+- **Web**: las tarjetas de Deudas, Metas, Presupuestos y Categorías ya no se estiran cuando una
+  vecina abre un formulario o un historial (`.tarjetas` con `align-items: start`).
+- **Metas**: `PorcentajeAvance` se corta a dos decimales en vez de redondear, para que una meta
+  incompleta nunca muestre 100 % (₡999,99 de ₡1000 → 99,99 %).
+- Comentarios "VISTA PREVIA / TODO" viejos quitados de `MovimientosPagina.jsx` y `MetasPagina.jsx`.
+
+- **Acceso**: botón con un ojo para mostrar u ocultar la contraseña al iniciar sesión y al crear cuenta.
+
+### Eliminado
+- `AvisoVistaPrevia.jsx`, su estilo `.aviso-previa` y `dashboard/datosEjemplo.js`: ya ninguna pantalla usa datos de ejemplo.
+
+### Agregado
+- Pruebas xUnit de `TransaccionFlujo` y `MetaAhorroFlujo`.
+
+## [2026-12-07] — PR #9: Deudas y pagos recurrentes (Carlos)
+
+### Agregado
+- **Deudas (backend)**: `Deuda` y `PagoDeuda` con comportamiento, `DeudaDA`, `DeudaFlujo` y
+  `DeudasController` con `[Authorize]`. Categoría opcional y desactivar/reactivar una deuda.
+- **Paradigma concurrente**: `GeneradorPagosRecurrentesTarea` (`BackgroundService` + `PeriodicTimer`),
+  `ProcesadorPagosRecurrentes` (`Task.WhenAll` con `SemaphoreSlim` e `IDbContextFactory`) y
+  concurrencia optimista con `xmin` en pagos y edición (respuesta 409).
+- **Web**: `DeudasPagina.jsx` con formulario, pagos, historial, filtros y desactivar/reactivar;
+  publica sus cambios con `TIPOS_CAMBIO.DEUDA` y `ACCIONES_CAMBIO` (nuevas: `PAGADO`,
+  `DESACTIVADO`, `REACTIVADO`).
+- Pruebas de la entidad, del Flujo, del procesador en paralelo y de pagos simultáneos al API.
+- **Migración** `DeudasCategoriaYActivacion` (columnas `CategoriaId` y `EsActiva` en `deudas`).
+
+### Endpoints expuestos (con `[Authorize]`)
+- `GET /api/deudas`, `POST /api/deudas`, `PUT /api/deudas/{id}`
+- `GET /api/deudas/{id}/pagos`, `POST /api/deudas/{id}/pagos`
+- `POST /api/deudas/{id}/desactivar`, `POST /api/deudas/{id}/reactivar`
+
+### Para el grupo
+- Después de hacer pull de `dev`, aplicar la migración:
+  `docker compose run --rm migraciones database update --project src/Norte.DA --startup-project src/Norte.Api`
+
+## [2026-12-07] — PR #11: Metas de ahorro (Jessica)
+
+### Agregado
+- Registro, consulta, edición y eliminación de metas de ahorro.
+- Registro e historial de aportes.
+- Cálculo del monto ahorrado y porcentaje de avance.
+- Identificación de metas completadas.
+- Encapsulamiento de MetaAhorro y AporteMeta.
+- Protección mediante concurrencia optimista.
+- Integración con el almacén reactivo.
+- Ajuste del conteo de metas en curso del Dashboard.
+- Pruebas unitarias de la entidad MetaAhorro.
+- Interfaz integrada con el diseño Norte tornasol.
+
+### Endpoints expuestos
+- `GET /api/metas`
+- `POST /api/metas`
+- `PUT /api/metas/{id}`
+- `POST /api/metas/{id}/aportes`
+- `DELETE /api/metas/{id}`
+
+## [2026-12-07] — PR #10: Movimientos (Jessica)
+
+### Agregado
+- Registro, consulta, edición y eliminación de ingresos y gastos.
+- Filtros por tipo, categoría y fecha.
+- Encapsulamiento de la entidad Transaccion.
+- Integración orientada a eventos con el almacén reactivo.
+- Seis casos de prueba para la entidad Transaccion.
+
+## [2026-12-04] — PR #8: Presupuestos y capa reactiva (Mauricio)
+
+### Agregado
+- **Presupuestos (backend)**: `Presupuesto` con comportamiento (`PorcentajeUsado`, `EstaExcedido`
+  y estado `Normal` / `CercaDelLimite` / `Excedido`), `IPresupuestoDA` / `PresupuestoDA`,
+  `PresupuestoFlujo` y `PresupuestosController` con `[Authorize]`, registrados en
+  `ModuloPresupuestos`. Dinero en `decimal` con redondeo `AwayFromZero`; conflictos → 409.
+- **Paradigma reactivo** en `src/reactivo/almacenFinanciero.js`: `TIPOS_CAMBIO`,
+  `ACCIONES_CAMBIO` y los flujos derivados `cambiosQueAfectanPresupuestos$` (`filter`),
+  `historialCambios$` (`scan`), `presupuestosDelMes$`, `alertasPresupuesto$` y
+  `cantidadAlertas$`. `publicarCambio` y `cambiosFinancieros$` mantienen su forma.
+- **Web**: `presupuestosApi.js`; página de Presupuestos con formulario (eventos) y lista
+  suscrita al flujo, que se actualiza sola.
+- **Dashboard**: la alerta de presupuesto ahora es real (llega por `alertasPresupuesto$`).
+- **Menú**: contador de alertas en "Presupuestos" (también en el `aria-label`).
+- 35 pruebas nuevas (entidad, flujo y concurrencia); 149 en total.
+- Evidencia del paradigma reactivo en `docs/EVIDENCIA_PARADIGMAS.md`.
+
+### Endpoints expuestos (con `[Authorize]`)
+- `GET /api/presupuestos?anio=&mes=` — presupuestos del mes con lo gastado, porcentaje y estado.
+- `PUT /api/presupuestos` — define o cambia el límite de una categoría en un mes (400 si no es válido).
+
+### Para el grupo
+- Para que Presupuestos y el Dashboard se actualicen solos, publiquen con las constantes:
+  `publicarCambio({ tipo: TIPOS_CAMBIO.GASTO, accion: ACCIONES_CAMBIO.CREADO, categoriaId, fecha })`.
+  Un `tipo` escrito a mano que no esté en `TIPOS_CAMBIO` se ignora.
+- No requiere migración.
+
+## [2026-11-27] — PR #7: Pruebas de prioridad alta (Jurgen)
+
+### Agregado
+- 31 pruebas nuevas (89 en total): "hoy" en UTC (la noche del 30/11 en Costa Rica ya es
+  diciembre), enero contra diciembre del año anterior, dos registros simultáneos con el mismo
+  correo (uno termina en conflicto), consultas del resumen pedidas en paralelo, filtrado por
+  usuario en todos los reportes, redondeo `AwayFromZero` positivo y negativo, céntimos exactos,
+  límites de `ReglaMontoPositivo` y bordes de `PeriodoMensual`.
+- Fakes para concurrencia: `UsuarioDASimultaneoFake` y `ReporteDAParaleloFake`; `RelojFijo`
+  acepta zona horaria.
+
+## [2026-11-27] — PR #6: Contraste y accesibilidad del tema (Jurgen)
+
+### Modificado
+- Degradado de marca con todas sus paradas ≥ 5:1 con texto blanco; variantes de texto
+  `--color-ingreso-texto`, `--color-alerta-texto` y `--color-pendiente-texto`; gris tenue a
+  4.9:1; `--color-borde-campo` para que los campos se vean.
+- Pantalla de acceso con el atardecer invertido (el lema queda sobre el rosa fuerte).
+- Menú del celular con `aria-label`; gráficas con `role="img"`.
+- Datos de ejemplo de Deudas con el porcentaje pagado correcto.
+- Agente `verificador-integracion`: revisa colores en CSS, tokens borrados y contraste.
+- Entradas de los PR #3, #4 y #5 en este CHANGELOG.
+
+## [2026-11-27] — PR #5: Tema visual "Norte tornasol" (Jurgen)
+
+### Modificado
+- **Tema claro** que reemplaza al oscuro neón (se parecía al proyecto de otro grupo): predomina
+  el blanco, con un solo degradado de marca rosa → violeta → azul en botones, menú, filtros,
+  pestañas, saldo, barras de metas y anillos. Los botones flotan con un halo suave.
+- **Logo**: palmera blanca en una insignia con atardecer rosado y "NORTE" en rosa claro con
+  contorno; favicon nuevo. La pantalla de acceso usa el atardecer rosado.
+- **Gastos y alertas** en frambuesa (antes coral); los ingresos siguen en turquesa.
+- Todas las transparencias con `color-mix()` de tokens; gráficas de Chart.js en la misma paleta.
+- Renombrados `FondoNeon` → `FondoTornasol` y `brilloNeon` → `brilloTornasol`.
+
+### Tokens
+- Nuevos: `--color-rosa-fuerte`, `--color-rosa-chicle`, `--color-rosa-claro`, `--color-lavanda`,
+  `--color-pervinca`, `--color-ciruela`, `--color-frambuesa`, `--color-marca`,
+  `--degradado-tornasol`, `--degradado-atardecer`, `--degradado-sol`, `--brillo-marca` (y
+  variantes), `--sombra`, `--sombra-suave`.
+- **Eliminados** (si los usan en su rama, cámbienlos): `--color-magenta` → `--color-marca`,
+  `--color-cian` → `--color-ok`, `--color-coral` → `--color-alerta`.
+
+## [2026-11-26] — PR #4: Agente verificador de integración (Jurgen)
+
+### Agregado
+- Agente `verificador-integracion` y skill `/verificar-integracion [rama|dev|main]`: revisan
+  todo lo que entra a `dev` o `main` (historial, secretos, archivos prohibidos, conflictos,
+  bitácora, changelog, migraciones, reglas de código) y corren compilación, pruebas y lint.
+- `CONTRIBUTING.md`: verificar antes de cada merge.
+
+### Incluye también
+- El commit del PR #3, que entró a `main` por error en vez de `dev`; con este PR llegó a `dev`.
+
+## [2026-11-26] — PR #3: Coordinación (Jurgen) — integrado en `main` por error
+
+### Agregado
+- Entrada del PR #2 en este CHANGELOG.
+- README: sección "Demostración y defensa" (riesgo 10: demo local con Docker y compu de respaldo).
+- Se hizo merge en `main` en lugar de `dev`. Su contenido llegó a `dev` con el PR #4; `main`
+  solo conserva el commit del merge, sin contenido propio.
+
 ## [2026-11-26] — PR #2: Dashboard y reportes (Jurgen)
 
 ### Agregado
