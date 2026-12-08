@@ -34,6 +34,78 @@ se hizo, quién lo hizo, qué decisiones se tomaron y qué falta. También alime
 
 <!-- ENTRADAS -->
 
+### 2026-12-07 · Jurgen (con Claude) · Arreglos finales de integración · `chore/arreglos-finales`
+
+**Pedido:** con Movimientos (PR #10), Metas (PR #11) y Deudas (PR #9) ya en `dev`, validar `dev` y
+hacer los arreglos pendientes para dejar el código listo para el Avance 2.
+
+**Hecho:**
+- Validación de `dev` después de los tres merges: sin marcas de conflicto ni caracteres rotos,
+  `dotnet build` 0 avisos / 0 errores, `has-pending-model-changes` sin cambios, 282/282 pruebas,
+  lint 0 y `npm run build` correcto.
+- **Dashboard (mío):** "Progreso de metas" y "Últimos movimientos" ahora usan `listarMetas()` y
+  `listarMovimientos()` dentro del mismo `Promise.all` de los reportes. Se muestran las 3 primeras
+  metas en curso y los 5 movimientos más recientes; el monto ahorrado y el porcentaje vienen del
+  backend. Como ya estaba suscrito a `cambiosFinancieros$`, se recarga solo cuando otro módulo
+  publica un cambio. Probado en el navegador con una meta de prueba (₡33 333 de ₡100 000), que
+  después se borró.
+- Se eliminaron `AvisoVistaPrevia.jsx`, el estilo `.aviso-previa` y `dashboard/datosEjemplo.js`:
+  ninguna pantalla usa ya datos de ejemplo.
+- `ModuloMovimientos` registra `TimeProvider.System` con `TryAddSingleton`, igual que Reportes,
+  Presupuestos y Deudas (antes dependía de que otro módulo lo hubiera registrado).
+- Se quitaron los comentarios "VISTA PREVIA / TODO" que ya no eran ciertos en
+  `MovimientosPagina.jsx` y `MetasPagina.jsx`.
+- Nota que faltaba del PR #10: `FilaMovimiento.jsx` recibió la prop opcional `formato` (por defecto
+  `formatearColones`), para que Movimientos muestre decimales; el Dashboard usa el formato por defecto.
+- **Revisión contra la propuesta del Avance 1:** están los 5 módulos con API y pantalla, los tipos
+  de deuda (tarjeta, préstamo, mensualidad, suscripción, otro) y sus estados (al día, pendiente,
+  atrasado), las alertas de presupuesto, las 3 gráficas del Dashboard, `Usuario` con comportamiento,
+  versiones fijadas (`global.json`, `.nvmrc`) y la instalación en el README.
+- **Prueba de punta a punta contra el API y la web en Docker:** crear, filtrar y editar movimientos;
+  monto negativo y categoría de otro tipo → 400; presupuesto al 90,91 % → `CercaDelLimite`; 5 pagos
+  simultáneos a una deuda → 1 guardado (201) y 4 rechazados (409), saldo correcto; desactivar y
+  reactivar; meta completada con un aporte; los 3 reportes 200; sin token → 401. En la web,
+  registrar un gasto desde el formulario cambió el menú de "2 alertas" a "3 alertas" sin recargar
+  (reactivo). Las 6 páginas cargan sin errores y ninguna se desborda en celular (375 px). Los
+  datos de prueba se borraron después de la base local.
+- **Tarjetas que se estiraban (Deudas, Metas, Presupuestos, Categorías):** la rejilla `.tarjetas`
+  igualaba la altura de todas las tarjetas de una fila; al abrir "Editar" o un historial en una, las
+  vecinas se estiraban, repartían el espacio entre sus filas y los botones se volvían óvalos
+  gigantes. Se corrigió en `estilos/global.css` con `align-items: start` en `.tarjetas`,
+  `align-content: start` en sus paneles y botones con alto natural. Revisado en el navegador en
+  escritorio (1280 px), tableta (768 px) y celular: tarjetas vecinas de 244 px junto a una abierta
+  de 873 px y todos los botones de 35 px. Datos de prueba borrados.
+- **Botón para ver la contraseña (Autenticación, mío):** en `PantallaAcceso.jsx` el campo de
+  contraseña tiene un ojito que cambia el `type` entre `password` y `text` (`esContrasenaVisible`),
+  con `aria-label` y `aria-pressed` para lectores de pantalla. Sirve en "Iniciar sesión" y en
+  "Crear cuenta". Íconos `ojo` y `ojoTachado` nuevos en `Icono.jsx`; estilos con tokens en
+  `Acceso.css`. Probado en el navegador.
+- Nota: el Dashboard con "datos de ejemplo" que se ve en `dev` ya está corregido en esta rama
+  (ver arriba); llega a `dev` cuando se haga el merge de este PR. No queda ningún otro dato de
+  ejemplo en la web (revisado con búsqueda en `web/norte-web/src`).
+- `CHANGELOG.md`: números de PR en Movimientos (#10) y Metas (#11), entrada del PR #9 (Deudas) y de
+  estos arreglos.
+- Pruebas nuevas: `TransaccionFlujoPruebas.cs` y `MetaAhorroFlujoPruebas.cs` (82 casos, con los fakes
+  `TransaccionDAFake` y `MetaAhorroDAFake`, sin BD): aislamiento por usuario, filtros por fecha,
+  validación de montos (cero, negativos, más de dos decimales), categoría de otro tipo, 404 con id
+  ajeno, aportes que se acumulan exactos en `decimal` y redondeo del porcentaje. Total: 364/364.
+
+**Paradigma evidenciado:** reactivo (el Dashboard consume más datos con la misma suscripción) y
+funcional (sin cambios).
+
+**Decisiones:** el Dashboard filtra metas completadas y corta las listas (no calcula dinero).
+
+**Desvíos del documento:** ninguno.
+
+**Problemas encontrados:** las pruebas mostraron que una meta de ₡1000 con ₡999,99 ahorrados
+  devolvía 100,00 % (redondeo al más cercano) sin estar completada. Con el visto bueno de Jurgen se
+  corrigió `MetaAhorro.PorcentajeAvance` (módulo de Jessica): ahora corta hacia abajo con
+  `MidpointRounding.ToZero`, así que da 99,99 %. Se ajustaron sus pruebas (66,666 → 66,66 y
+  0,005 → 0,00) y se comprobó en vivo contra el API. 364/364.
+
+**Pendiente:** verificación final de `dev` con `/verificar-integracion` después del merge, y
+preparar el Avance 2 (`/preparar-entrega avance2`).
+
 ### 2026-12-07 · Jurgen (con Claude) · Integrar Metas, Movimientos y `dev` en Deudas; migración · `feature/modulo-deudas`
 
 **Pedido:** dejar el PR de Deudas listo para merge después de los de Movimientos y Metas.

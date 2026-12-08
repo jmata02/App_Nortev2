@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { debounceTime } from 'rxjs'
 import { obtenerUsuario } from '../../api/clienteHttp.js'
+import { listarMetas } from '../../api/metasApi.js'
+import { listarMovimientos } from '../../api/movimientosApi.js'
 import { obtenerGastoPorCategoria, obtenerResumen, obtenerTendencia } from '../../api/reportesApi.js'
-import AvisoVistaPrevia from '../../componentes/AvisoVistaPrevia.jsx'
 import CifraAnimada from '../../componentes/CifraAnimada.jsx'
 import FilaMovimiento from '../../componentes/FilaMovimiento.jsx'
 import Icono from '../../componentes/Icono.jsx'
@@ -12,18 +13,23 @@ import Panel from '../../componentes/Panel.jsx'
 import { ESTADOS_PRESUPUESTO, alertasPresupuesto$, cambiosFinancieros$ } from '../../reactivo/almacenFinanciero.js'
 import { useObservable } from '../../reactivo/useObservable.js'
 import { formatearColones, formatearEntero } from '../../utilidades/formato.js'
-import { metasEjemplo, ultimosMovimientosEjemplo } from './datosEjemplo.js'
 import { GraficaCategorias, GraficaTendencia } from './Graficas.jsx'
 import './Dashboard.css'
 
 const MESES_TENDENCIA = 6
 const ESPERA_ANTES_DE_RECARGAR_MS = 300
+// Cuántas filas se muestran en los paneles de metas y de últimos movimientos.
+const METAS_A_MOSTRAR = 3
+const MOVIMIENTOS_A_MOSTRAR = 5
 // Fuera del componente: el mismo arreglo en cada render (no reinicia useObservable).
 const SIN_ALERTAS = Object.freeze([])
 // Solo da formato al porcentaje que manda el API (85.33 → "85,33"); no calcula nada.
 const formatoPorcentaje = new Intl.NumberFormat('es-CR', { maximumFractionDigits: 2 })
 const formatoMes = new Intl.DateTimeFormat('es-CR', { month: 'long' })
 const formatoMesCorto = new Intl.DateTimeFormat('es-CR', { month: 'short' })
+const formatoDiaMes = new Intl.DateTimeFormat('es-CR', { day: 'numeric', month: 'short' })
+// El API manda fechas sin hora ("2026-12-07"); se leen como fecha local para no correr un día.
+const formatearFecha = (fecha) => formatoDiaMes.format(new Date(`${fecha}T00:00:00`)).replace('.', '')
 const nombreMes = (anio, mes, formato = formatoMes) => formato.format(new Date(anio, mes - 1, 1)).replace('.', '')
 
 function saludoSegunHora(hora) {
@@ -32,14 +38,16 @@ function saludoSegunHora(hora) {
   return 'Buenas noches'
 }
 
-/** Pide las tres piezas del Dashboard al API al mismo tiempo. */
+/** Pide todas las piezas del Dashboard al API al mismo tiempo. */
 async function cargarReportes() {
-  const [resumen, categorias, tendencia] = await Promise.all([
+  const [resumen, categorias, tendencia, metas, movimientos] = await Promise.all([
     obtenerResumen(),
     obtenerGastoPorCategoria(),
     obtenerTendencia(MESES_TENDENCIA),
+    listarMetas(),
+    listarMovimientos(),
   ])
-  return { resumen, categorias, tendencia }
+  return { resumen, categorias, tendencia, metas, movimientos }
 }
 
 /**
@@ -137,31 +145,59 @@ export default function DashboardPagina() {
         )
       })}
 
-      <AvisoVistaPrevia texto="Metas y últimos movimientos: datos de ejemplo hasta que sus módulos tengan API" />
+      {reportes && <MetasYMovimientos metas={reportes.metas} movimientos={reportes.movimientos} />}
+    </section>
+  )
+}
 
-      <div className="rejilla">
-        <Panel titulo="Progreso de metas" indice={8}>
-          {metasEjemplo.map((meta, posicion) => (
-            <div key={meta.nombre} className="fila-meta">
+/**
+ * Paneles que vienen de /api/metas y /api/movimientos (módulos de Jessica). El monto ahorrado y
+ * el porcentaje los calcula el backend; aquí solo se eligen cuáles mostrar.
+ */
+function MetasYMovimientos({ metas, movimientos }) {
+  // Se muestran primero las metas en curso; el API ya las manda ordenadas por fecha límite.
+  const metasEnCurso = metas.filter((meta) => !meta.estaCompletada).slice(0, METAS_A_MOSTRAR)
+  // El API manda los movimientos del más reciente al más antiguo.
+  const ultimosMovimientos = movimientos.slice(0, MOVIMIENTOS_A_MOSTRAR)
+
+  return (
+    <div className="rejilla">
+      <Panel titulo="Progreso de metas" indice={8}>
+        {metasEnCurso.length > 0 ? (
+          metasEnCurso.map((meta, posicion) => (
+            <div key={meta.id} className="fila-meta">
               <div>
                 <span>{meta.nombre}</span>
                 <span className="num">
-                  {formatearColones(meta.ahorrado)} / {formatearColones(meta.objetivo)}
+                  {formatearColones(meta.montoAhorrado)} / {formatearColones(meta.montoObjetivo)}
                 </span>
               </div>
-              <BarraProgreso porcentaje={meta.porcentaje} estado="meta" retraso={posicion * 0.15} etiqueta={meta.nombre} />
+              <BarraProgreso porcentaje={meta.porcentajeAvance} estado="meta" retraso={posicion * 0.15} etiqueta={meta.nombre} />
             </div>
-          ))}
-        </Panel>
-        <Panel titulo="Últimos movimientos" indice={9}>
+          ))
+        ) : (
+          <p className="dashboard__vacio">No hay metas en curso.</p>
+        )}
+      </Panel>
+      <Panel titulo="Últimos movimientos" indice={9}>
+        {ultimosMovimientos.length > 0 ? (
           <div className="lista">
-            {ultimosMovimientosEjemplo.map((movimiento) => (
-              <FilaMovimiento key={movimiento.id} {...movimiento} />
+            {ultimosMovimientos.map((movimiento) => (
+              <FilaMovimiento
+                key={movimiento.id}
+                descripcion={movimiento.descripcion || movimiento.categoria}
+                categoria={movimiento.categoria}
+                tipo={movimiento.tipo}
+                monto={movimiento.monto}
+                fecha={formatearFecha(movimiento.fecha)}
+              />
             ))}
           </div>
-        </Panel>
-      </div>
-    </section>
+        ) : (
+          <p className="dashboard__vacio">Todavía no hay movimientos.</p>
+        )}
+      </Panel>
+    </div>
   )
 }
 

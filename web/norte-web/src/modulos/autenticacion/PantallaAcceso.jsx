@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { iniciarSesion, registrar } from '../../api/autenticacionApi.js'
 import { guardarSesion, haySesion } from '../../api/clienteHttp.js'
+import Icono from '../../componentes/Icono.jsx'
 import Logo from '../../componentes/Logo.jsx'
 import './Acceso.css'
 
@@ -31,6 +32,7 @@ export default function PantallaAcceso({ modo }) {
   const [datos, setDatos] = useState({ nombre: '', correo: '', contrasena: '' })
   const [error, setError] = useState(null)
   const [enviando, setEnviando] = useState(false)
+  const [esContrasenaVisible, setEsContrasenaVisible] = useState(false)
 
   if (haySesion()) return <Navigate to="/dashboard" replace />
 
@@ -115,15 +117,27 @@ export default function PantallaAcceso({ modo }) {
 
           <div className="campo">
             <label htmlFor="contrasena">Contraseña</label>
-            <input
-              id="contrasena"
-              name="contrasena"
-              type="password"
-              autoComplete={esRegistro ? 'new-password' : 'current-password'}
-              value={datos.contrasena}
-              onChange={manejarCambio}
-              aria-invalid={error?.campo === 'contrasena'}
-            />
+            <div className="campo__contrasena">
+              <input
+                id="contrasena"
+                name="contrasena"
+                type={esContrasenaVisible ? 'text' : 'password'}
+                autoComplete={esRegistro ? 'new-password' : 'current-password'}
+                value={datos.contrasena}
+                onChange={manejarCambio}
+                aria-invalid={error?.campo === 'contrasena'}
+              />
+              {/* Paradigma orientado a eventos: el clic en el ojo muestra u oculta lo escrito. */}
+              <button
+                className="campo__ojo"
+                type="button"
+                onClick={() => setEsContrasenaVisible((anterior) => !anterior)}
+                aria-label={esContrasenaVisible ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                aria-pressed={esContrasenaVisible}
+              >
+                <Icono nombre={esContrasenaVisible ? 'ojoTachado' : 'ojo'} />
+              </button>
+            </div>
             {esRegistro && <span className="campo__ayuda">Mínimo 8 caracteres, con una letra y un número.</span>}
           </div>
 

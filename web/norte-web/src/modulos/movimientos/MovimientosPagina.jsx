@@ -15,12 +15,8 @@ import {
 } from '../../reactivo/almacenFinanciero.js'
 import './Movimientos.css'
 
-
-// VISTA PREVIA DEL DISEÑO (responsable del módulo: Jessica).
-// TODO (Jessica): cambiar MOVIMIENTOS_EJEMPLO por movimientosApi.js, agregar el formulario
-// con onSubmit/onChange y llamar a publicarCambio(...) después de guardar. El filtro de abajo
-// es provisional (filtra en la web): cambiarlo por el filtro del API por fecha, categoría y
-// tipo, con su propio manejador. La forma de los datos es una PROPUESTA de contrato.
+// Módulo Movimientos (responsable: Jessica). Los filtros (tipo, categoría y fechas) se envían
+// al API en listarMovimientos; la web no filtra ni calcula montos, solo los presenta.
 const FILTROS = [
   { valor: '', nombre: 'Todos' },
   { valor: 'Ingreso', nombre: 'Ingresos' },

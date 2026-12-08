@@ -2,7 +2,50 @@
 
 Registro de cambios por módulo. Agreguen su entrada arriba al cerrar cada Pull Request.
 
-## [2026-12-04] — Módulo de Metas de ahorro (Jessica)
+## [2026-12-07] — Arreglos finales de integración (Jurgen)
+
+### Modificado
+- **Dashboard**: los paneles "Progreso de metas" y "Últimos movimientos" ya usan `GET /api/metas` y
+  `GET /api/movimientos` (antes eran datos de ejemplo). Se recargan solos con el flujo reactivo.
+- `ModuloMovimientos` registra su propio `TimeProvider` (`TryAddSingleton`).
+- **Web**: las tarjetas de Deudas, Metas, Presupuestos y Categorías ya no se estiran cuando una
+  vecina abre un formulario o un historial (`.tarjetas` con `align-items: start`).
+- **Metas**: `PorcentajeAvance` se corta a dos decimales en vez de redondear, para que una meta
+  incompleta nunca muestre 100 % (₡999,99 de ₡1000 → 99,99 %).
+- Comentarios "VISTA PREVIA / TODO" viejos quitados de `MovimientosPagina.jsx` y `MetasPagina.jsx`.
+
+- **Acceso**: botón con un ojo para mostrar u ocultar la contraseña al iniciar sesión y al crear cuenta.
+
+### Eliminado
+- `AvisoVistaPrevia.jsx`, su estilo `.aviso-previa` y `dashboard/datosEjemplo.js`: ya ninguna pantalla usa datos de ejemplo.
+
+### Agregado
+- Pruebas xUnit de `TransaccionFlujo` y `MetaAhorroFlujo`.
+
+## [2026-12-07] — PR #9: Deudas y pagos recurrentes (Carlos)
+
+### Agregado
+- **Deudas (backend)**: `Deuda` y `PagoDeuda` con comportamiento, `DeudaDA`, `DeudaFlujo` y
+  `DeudasController` con `[Authorize]`. Categoría opcional y desactivar/reactivar una deuda.
+- **Paradigma concurrente**: `GeneradorPagosRecurrentesTarea` (`BackgroundService` + `PeriodicTimer`),
+  `ProcesadorPagosRecurrentes` (`Task.WhenAll` con `SemaphoreSlim` e `IDbContextFactory`) y
+  concurrencia optimista con `xmin` en pagos y edición (respuesta 409).
+- **Web**: `DeudasPagina.jsx` con formulario, pagos, historial, filtros y desactivar/reactivar;
+  publica sus cambios con `TIPOS_CAMBIO.DEUDA` y `ACCIONES_CAMBIO` (nuevas: `PAGADO`,
+  `DESACTIVADO`, `REACTIVADO`).
+- Pruebas de la entidad, del Flujo, del procesador en paralelo y de pagos simultáneos al API.
+- **Migración** `DeudasCategoriaYActivacion` (columnas `CategoriaId` y `EsActiva` en `deudas`).
+
+### Endpoints expuestos (con `[Authorize]`)
+- `GET /api/deudas`, `POST /api/deudas`, `PUT /api/deudas/{id}`
+- `GET /api/deudas/{id}/pagos`, `POST /api/deudas/{id}/pagos`
+- `POST /api/deudas/{id}/desactivar`, `POST /api/deudas/{id}/reactivar`
+
+### Para el grupo
+- Después de hacer pull de `dev`, aplicar la migración:
+  `docker compose run --rm migraciones database update --project src/Norte.DA --startup-project src/Norte.Api`
+
+## [2026-12-07] — PR #11: Metas de ahorro (Jessica)
 
 ### Agregado
 - Registro, consulta, edición y eliminación de metas de ahorro.
@@ -23,8 +66,7 @@ Registro de cambios por módulo. Agreguen su entrada arriba al cerrar cada Pull 
 - `POST /api/metas/{id}/aportes`
 - `DELETE /api/metas/{id}`
 
-
-## [2026-12-04] — Módulo de Movimientos (Jessica)
+## [2026-12-07] — PR #10: Movimientos (Jessica)
 
 ### Agregado
 - Registro, consulta, edición y eliminación de ingresos y gastos.
